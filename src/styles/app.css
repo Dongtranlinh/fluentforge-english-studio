@@ -280,274 +280,462 @@
   padding: 1.5rem 1.75rem 3rem;
 }
 
-/* Bento Dashboard Layout (2-column asymmetric like reference) */
-.bento-dashboard {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
-  gap: 1.35rem;
-  align-items: start;
+/* =========================================================
+   Redesigned Dashboard (① Today, ② 4 Metrics, ③ Calendar, ④ Topics Table, ⑤ Deliberate)
+   ========================================================= */
+.dashboard-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
 }
 
-.greeting-card {
-  background: var(--surface-subtle);
-  border-radius: var(--radius-lg);
-  padding: 1.45rem 1.6rem;
+.dashboard-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  position: relative;
-  overflow: hidden;
+  gap: 0.9rem;
+  flex-wrap: wrap;
 }
 
-.greeting-card h1 {
+.course-filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.course-pill {
+  padding: 0.42rem 0.88rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.course-pill:hover {
+  color: var(--text);
+}
+.course-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.dashboard-top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 240px;
+}
+
+.dashboard-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+  grid-template-areas:
+    'today today'
+    'metrics metrics'
+    'calendar deliberate'
+    'table table';
+}
+
+.dashboard-region-today {
+  grid-area: today;
+}
+.dashboard-region-metrics {
+  grid-area: metrics;
+}
+.dashboard-region-calendar {
+  grid-area: calendar;
+}
+.dashboard-region-deliberate {
+  grid-area: deliberate;
+}
+.dashboard-region-table {
+  grid-area: table;
+}
+
+/* ① HÔM NAY */
+.today-hero-card {
+  background: var(--bento-dark);
+  color: var(--bento-dark-text);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem 1.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.today-hero-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.today-counts-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 1rem;
+  flex: 1;
+}
+
+.today-count-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.today-count-item strong {
   font-size: 1.85rem;
   font-weight: 800;
-  letter-spacing: -0.025em;
-  margin-bottom: 0.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
-.greeting-illustration {
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-end;
+.today-count-item span {
+  font-size: 0.8rem;
+  color: #a1a1aa;
 }
 
-.continue-strip {
-  background: var(--surface-subtle);
-  border-radius: var(--radius-md);
-  padding: 0.9rem 1.15rem;
+.btn-light-solid {
+  background: #ffffff;
+  color: #111215;
+  padding: 0.82rem 1.35rem;
+  border-radius: 14px;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.btn-light-solid:hover:not(:disabled) {
+  background: #e4e4e7;
+}
+
+.today-goal-line {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.86rem;
+  color: #d4d4d8;
 }
 
-.continue-badge-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: #ffffff;
-  font-weight: 700;
+.today-goal-line svg {
   flex-shrink: 0;
 }
 
-.continue-info {
-  flex: 1;
-  min-width: 140px;
+/* ② BỐN CHỈ SỐ */
+.four-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
 }
 
-.continue-info strong {
-  display: block;
-  font-size: 0.96rem;
+.metric-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
 }
 
-.continue-info span {
+.metric-label {
   font-size: 0.8rem;
   color: var(--text-muted);
+  font-weight: 600;
 }
 
-.ring-wrap {
-  position: relative;
-  width: 46px;
-  height: 46px;
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ③ LỊCH THÁNG (Heatmap & Due forecast) */
+.calendar-weekdays,
+.calendar-grid {
   display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.38rem;
 }
 
-.ring-wrap span {
-  position: absolute;
-  font-size: 0.72rem;
+.calendar-weekdays span {
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.calendar-cell {
+  aspect-ratio: 1 / 0.9;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  padding: 0.28rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.12s ease, transform 0.1s ease;
+}
+
+.calendar-cell.is-empty {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+
+.calendar-cell:not(.is-empty):hover {
+  border-color: var(--primary);
+}
+
+.calendar-cell.is-today {
+  border: 2px solid var(--primary);
+}
+
+.calendar-cell.is-selected {
+  box-shadow: 0 0 0 2px var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.calendar-day-num {
+  font-size: 0.76rem;
   font-weight: 700;
 }
 
-.course-tabs-header {
+.calendar-due-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.04rem 0.35rem;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.calendar-rev-dot {
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Heatmap intensity levels */
+.heat-0 {
+  background: var(--surface-subtle);
+}
+.heat-1 {
+  background: rgba(15, 118, 110, 0.16);
+}
+.heat-2 {
+  background: rgba(15, 118, 110, 0.34);
+}
+.heat-3 {
+  background: rgba(15, 118, 110, 0.58);
+  color: #ffffff;
+}
+.heat-4 {
+  background: rgba(15, 118, 110, 0.84);
+  color: #ffffff;
+}
+
+.calendar-legend-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
 }
 
-.course-filter-links {
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  display: inline-block;
+}
+
+.calendar-detail-box {
+  background: var(--surface-subtle);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
   display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.55rem;
 }
 
-.course-filter-btn {
-  background: none;
-  border: none;
-  padding: 0.2rem 0;
+.calendar-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.calendar-topic-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.calendar-topic-name {
+  flex: 1;
   font-size: 0.86rem;
   font-weight: 600;
-  color: var(--text-muted);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-}
-.course-filter-btn.active {
-  color: var(--text);
-  border-bottom-color: var(--text);
 }
 
-.course-row-list {
+/* ④ BẢNG TẤT CẢ CHỦ ĐỀ */
+.compact-select {
+  width: auto;
+  padding: 0.42rem 0.72rem;
+  font-size: 0.82rem;
+}
+
+.topic-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.topic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.topic-table th {
+  text-align: left;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.topic-table td {
+  padding: 0.75rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table-topic-cell {
   display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.topic-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dist-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 120px;
+}
+
+.stacked-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  display: flex;
+}
+
+.seg-new {
+  background: #9ca3af;
+}
+.seg-learning {
+  background: #d97706;
+}
+.seg-mastered {
+  background: #0f766e;
+}
+
+.topic-mobile-cards {
+  display: none;
   flex-direction: column;
   gap: 0.7rem;
 }
 
-.course-row-card {
+.topic-mobile-card {
   background: var(--surface-subtle);
-  border-radius: var(--radius-md);
-  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* ⑤ LUYỆN TẬP CÓ CHỦ ĐÍCH */
+.deliberate-row-btn {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  transition: transform 0.14s ease, background 0.14s ease;
-}
-
-.course-row-card:hover {
-  background: var(--surface-hover);
-  transform: translateY(-1px);
-}
-
-.course-row-icon {
-  width: 42px;
-  height: 42px;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
   border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
   border: 1px solid var(--border);
-  flex-shrink: 0;
+  background: var(--surface-subtle);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
-.course-row-title {
+.deliberate-row-btn:hover {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.deliberate-row-main {
   flex: 1;
   min-width: 0;
 }
 
-.course-row-title strong {
+.deliberate-row-main strong {
   display: block;
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.course-row-meta {
-  display: flex;
+.trend-chip {
+  display: inline-flex;
   align-items: center;
-  gap: 1rem;
-  font-size: 0.82rem;
-  color: var(--text-muted);
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-/* Dark Obsidian Bento Card (from Image 2) */
-.bento-dark-card {
-  background: var(--bento-dark);
-  color: var(--bento-dark-text);
-  border-radius: var(--radius-lg);
-  padding: 1.3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.bento-dark-header {
+.next-practice-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.bento-dark-header h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.bento-dark-hero-nums {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.bento-hero-stat {
-  display: flex;
-  align-items: baseline;
-  gap: 0.55rem;
-}
-
-.bento-hero-stat strong {
-  font-size: 2.1rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-
-.bento-hero-stat span {
-  font-size: 0.78rem;
-  color: #a1a1aa;
-  line-height: 1.25;
-}
-
-.bento-inset-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.bento-inset-tile {
-  background: var(--surface);
-  color: var(--text);
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
   border-radius: 14px;
-  padding: 0.75rem 0.5rem;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.bento-inset-tile strong {
-  font-size: 1.35rem;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.bento-inset-tile span {
-  font-size: 0.73rem;
-  color: var(--text-muted);
-}
-
-/* Statistics Line Chart Card */
-.stats-chart-card {
-  background: var(--surface-subtle);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.svg-chart-wrap {
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+  cursor: pointer;
   width: 100%;
-  overflow: visible;
 }
 
-.promo-studio-card {
-  background: var(--surface-subtle);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem 1.35rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+.mobile-fixed-cta {
+  display: none;
 }
 
 /* General Layout & Cards */
@@ -747,6 +935,8 @@
   font-weight: 600;
   background: var(--surface-subtle);
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pill-soft {
@@ -1507,7 +1697,15 @@
 }
 
 @media (max-width: 1060px) {
-  .bento-dashboard,
+  .dashboard-bento-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'today'
+      'metrics'
+      'table'
+      'calendar'
+      'deliberate';
+  }
   .thinking-workspace,
   .grid-2,
   .grid-3,
@@ -1531,11 +1729,38 @@
   .topbar {
     padding: 0 1rem;
   }
-  .topbar-search {
+  .dashboard-top-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .today-counts-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .today-cta-desktop {
     display: none;
   }
+  .four-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topic-table-wrap {
+    display: none;
+  }
+  .topic-mobile-cards {
+    display: flex;
+  }
+  .mobile-fixed-cta {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 58px;
+    padding: 0.55rem 0.9rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    z-index: 39;
+  }
   .content-container {
-    padding: 1rem 1rem 5.5rem;
+    padding: 1rem 1rem 8.5rem;
   }
   .srs-rating-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1549,6 +1774,7 @@
     bottom: 0;
     left: 0;
     right: 0;
+    height: 58px;
     background: var(--rail-bg);
     color: var(--rail-text);
     z-index: 40;

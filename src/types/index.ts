@@ -184,7 +184,8 @@ export interface AppDataState {
   updatedAt: string;
 }
 
-export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'thinking' | 'settings';
+export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'library' | 'settings';
+export type PracticeMainTab = 'skills' | 'thinking';
 export type PracticeSubTab =
   | 'learn'
   | 'speaking'

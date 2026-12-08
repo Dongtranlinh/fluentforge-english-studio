@@ -7,7 +7,9 @@ import {
   MistakeDetail,
   PartOfSpeech,
   PracticeLog,
+  PracticeMainTab,
   PracticeMode,
+  PracticeSubTab,
   SrsQuality,
   ThinkingSession,
   ThinkingSourceType,
@@ -51,6 +53,15 @@ interface AppContextValue {
   setSelectedCourseId: (id: string) => void;
   selectedTopicId: string;
   setSelectedTopicId: (id: string) => void;
+  flashcardMode: 'today' | 'topic';
+  setFlashcardMode: (mode: 'today' | 'topic') => void;
+  practiceMainTab: PracticeMainTab;
+  setPracticeMainTab: (tab: PracticeMainTab) => void;
+  practiceSubTab: PracticeSubTab;
+  setPracticeSubTab: (tab: PracticeSubTab) => void;
+  startTodaySession: () => void;
+  openTopicReview: (topicId: string) => void;
+  openPracticeSkill: (subTab: PracticeSubTab | 'thinking', topicId?: string) => void;
   user: User | null;
   isSupabaseConfigured: boolean;
   syncStatus: SyncStatus;
@@ -114,6 +125,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
+  const [flashcardMode, setFlashcardMode] = useState<'today' | 'topic'>('today');
+  const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('skills');
+  const [practiceSubTab, setPracticeSubTab] = useState<PracticeSubTab>('learn');
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     mode: 'local',
@@ -609,6 +623,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState(parsed);
   }, []);
 
+  const startTodaySession = useCallback(() => {
+    setFlashcardMode('today');
+    setSelectedTopicId('all');
+    setActiveTab('flashcards');
+  }, []);
+
+  const openTopicReview = useCallback((topicId: string) => {
+    setFlashcardMode('topic');
+    setSelectedTopicId(topicId);
+    setActiveTab('flashcards');
+  }, []);
+
+  const openPracticeSkill = useCallback(
+    (target: PracticeSubTab | 'thinking', topicId?: string) => {
+      if (topicId) setSelectedTopicId(topicId);
+      if (target === 'thinking') {
+        setPracticeMainTab('thinking');
+      } else {
+        setPracticeMainTab('skills');
+        setPracticeSubTab(target);
+      }
+      setActiveTab('practice');
+    },
+    []
+  );
+
   const resetToSampleData = useCallback(() => {
     const fresh = createInitialSeedState();
     setState((prev) => ({
@@ -625,6 +665,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedCourseId,
     selectedTopicId,
     setSelectedTopicId,
+    flashcardMode,
+    setFlashcardMode,
+    practiceMainTab,
+    setPracticeMainTab,
+    practiceSubTab,
+    setPracticeSubTab,
+    startTodaySession,
+    openTopicReview,
+    openPracticeSkill,
     user,
     isSupabaseConfigured: supabaseConfig.isConfigured,
     syncStatus,

@@ -14,19 +14,23 @@ Tài liệu này giúp Antigravity (và bạn) luôn nắm đúng kiến trúc d
   - Tùy chọn AI nâng cao (BYOK): Gemini API Key nhập trong Cài đặt (`src/lib/gemini.ts`)
 
 ## 2. Cấu trúc thư mục
-- `src/types/index.ts`: Toàn bộ kiểu dữ liệu (`Topic`, `VocabCard`, `PracticeExercise`, `ThinkingSession`, `AppState`, ...)
-- `src/data/seedData.ts`: Dữ liệu mẫu khởi tạo (Topics, Flashcards, Speaking, Hội thoại, Ngữ pháp, Đọc hiểu, Nghe chép, Thinking Studio)
-- `src/lib/srs.ts`: Thuật toán Spaced Repetition (SM-2)
+- `src/types/index.ts`: Toàn bộ kiểu dữ liệu (`Course`, `Topic`, `VocabCard`, `PracticeLog`, `ThinkingSession`, `AppDataState`, ...)
+- `src/data/seedData.ts`: Dữ liệu mẫu khởi tạo (Course mặc định, Topics, Flashcards, Speaking, Hội thoại, Ngữ pháp, Đọc hiểu, Nghe chép, Thinking Studio)
+- `src/lib/srs.ts`: Thuật toán Spaced Repetition (SM-2) và các hàm tính trạng thái thẻ theo ngày
+- `src/lib/time.ts`: Chuẩn hóa ngày/tuần/tháng theo múi giờ `Asia/Bangkok`
+- `src/lib/analytics.ts`: Tính toán dữ liệu thật cho Tổng quan (phiên hôm nay, độ nhớ 30 ngày, giờ học tuần, streak, tồn đọng, bảng chủ đề khẩn cấp, top kỹ năng yếu & lỗi lặp lại)
 - `src/lib/speech.ts`: Phát âm TTS, nhận diện giọng nói STT, ghi âm Speak Out Loud
 - `src/lib/gemini.ts`: Tích hợp Gemini API tùy chọn (Hội thoại AI, chấm Rewrite)
 - `src/lib/supabase.ts`: Khởi tạo Supabase client (từ `.env` hoặc cấu hình trong UI)
 - `src/lib/storage.ts`: Lưu/tải LocalStorage, đồng bộ Supabase, xuất/nhập JSON
-- `src/context/AppContext.tsx`: State trung tâm, đồng bộ giữa **Thinking Studio** và **Topic Database**
+- `src/context/AppContext.tsx`: State trung tâm, điều hướng 5 mục (**Tổng quan · Ôn thẻ · Luyện tập · Thư viện · Cài đặt**), đồng bộ giữa **Luyện tư duy** và **Thư viện**
 - `src/components/modules/`:
-  - `DashboardTab.tsx`: Tổng quan tiến độ & lịch ôn SRS
-  - `TopicsFlashcardTab.tsx`: Quản lý Topic/Từ vựng + Flashcard SRS
-  - `PracticeHubTab.tsx`: Học, Speaking, Hội thoại, Ngữ pháp, Đọc hiểu, Test/Game, Nghe Chép
+  - `DashboardTab.tsx` + `dashboard/MonthlyCalendarCard.tsx` + `dashboard/TopicsStatusTable.tsx`: Tổng quan 5 vùng (Hôm nay, 4 chỉ số, Lịch tháng, Bảng chủ đề, Luyện tập có chủ đích)
+  - `TopicsFlashcardTab.tsx`: Mục **Ôn thẻ** SRS (Phiên hôm nay & theo chủ đề)
+  - `PracticeHubTab.tsx`: Mục **Luyện tập** gộp 2 tab (**Luyện 7 kỹ năng** & **Luyện tư duy Deliberate Practice**)
+  - `LibraryTab.tsx`: Mục **Thư viện** (Course, Chủ đề, Thêm & Nhập hàng loạt thẻ)
   - `ThinkingStudioTab.tsx`: Nạp Podcast/Bài báo/Video -> Note từ mới (tạo Topic riêng) -> Speak Out Loud -> Rewrite
+- `src/components/settings/SettingsBackupTab.tsx`: Mục **Cài đặt** (Supabase, Xuất/Nhập JSON, Giới hạn thẻ mới mỗi ngày, TTS, Gemini API Key)
 - `supabase/schema.sql`: Script tạo bảng và Row Level Security (RLS) trên Supabase
 
 ## 3. Quy ước khi chỉnh sửa hoặc mở rộng sau này

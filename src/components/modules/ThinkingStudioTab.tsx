@@ -52,8 +52,7 @@ export const ThinkingStudioTab: React.FC = () => {
     updateThinkingSession,
     deleteThinkingSession,
     addCard,
-    setSelectedTopicId,
-    setActiveTab,
+    openTopicReview,
     logPractice,
   } = useApp();
 
@@ -536,10 +535,7 @@ export const ThinkingStudioTab: React.FC = () => {
                 </div>
                 <button
                   className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setSelectedTopicId(activeSession.linkedTopicId);
-                    setActiveTab('flashcards');
-                  }}
+                  onClick={() => openTopicReview(activeSession.linkedTopicId)}
                 >
                   <Layers size={14} /> Ôn Flashcard Topic này
                 </button>

@@ -216,10 +216,25 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
 
       {/* Speech & AI Coach Settings */}
       <div className="grid-2">
+        {/* Speech & Daily Limit Settings */}
         <div className="card stack-md">
           <h3>
-            <Volume2 size={18} /> Giọng đọc phát âm (Text-to-Speech)
+            <Volume2 size={18} /> Học tập &amp; Giọng đọc phát âm
           </h3>
+          <label className="field">
+            <span>Giới hạn thẻ mới mỗi ngày ({state.settings.dailyNewLimit} thẻ)</span>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={state.settings.dailyNewLimit}
+              onChange={(e) =>
+                updateSettings({
+                  dailyNewLimit: Math.max(1, Math.min(100, Number(e.target.value) || 10)),
+                })
+              }
+            />
+          </label>
           <div className="grid-2">
             <label className="field">
               <span>Giọng tiếng Anh</span>

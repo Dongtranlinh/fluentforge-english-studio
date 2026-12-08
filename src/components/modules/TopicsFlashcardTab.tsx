@@ -1,10 +1,39 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Eye, Layers, ListFilter, RotateCw, Volume2 } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  CheckSquare,
+  Eye,
+  Headphones,
+  Layers,
+  ListFilter,
+  MessageSquare,
+  PenTool,
+  RotateCw,
+  Shuffle,
+  Volume2,
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildTodaySessionQueue } from '../../lib/analytics';
 import { formatIntervalLabel, getDueCards } from '../../lib/srs';
 import { speakText } from '../../lib/speech';
-import { SrsQuality } from '../../types';
+import { ReviewSubMode, SrsQuality } from '../../types';
+import { CombinedReviewMode } from './review/CombinedReviewMode';
+import { IeltsDialogueReviewMode } from './review/IeltsDialogueReviewMode';
+import { GrammarReviewMode } from './review/GrammarReviewMode';
+import { ReadingClozeReviewMode } from './review/ReadingClozeReviewMode';
+import { TestQuizReviewMode } from './review/TestQuizReviewMode';
+import { DictationReviewMode } from './review/DictationReviewMode';
+
+const REVIEW_MODES: { id: ReviewSubMode; label: string; icon: React.ReactNode }[] = [
+  { id: 'flashcard', label: 'Flashcard (SRS)', icon: <Layers size={15} /> },
+  { id: 'combined', label: 'Kết hợp', icon: <Shuffle size={15} /> },
+  { id: 'ielts-dialogue', label: 'Hội thoại (IELTS)', icon: <MessageSquare size={15} /> },
+  { id: 'grammar', label: 'Ngữ pháp', icon: <PenTool size={15} /> },
+  { id: 'reading-cloze', label: 'Đọc hiểu', icon: <BookOpen size={15} /> },
+  { id: 'test', label: 'Test', icon: <CheckSquare size={15} /> },
+  { id: 'dictation', label: 'Nghe Chép', icon: <Headphones size={15} /> },
+];
 
 export const TopicsFlashcardTab: React.FC = () => {
   const {
@@ -18,6 +47,7 @@ export const TopicsFlashcardTab: React.FC = () => {
     setActiveTab,
   } = useApp();
 
+  const [reviewMode, setReviewMode] = useState<ReviewSubMode>('flashcard');
   const [studyScope, setStudyScope] = useState<'due' | 'all'>('due');
   const [isFlipped, setIsFlipped] = useState(false);
   const [cardCursor, setCardCursor] = useState(0);
@@ -30,6 +60,15 @@ export const TopicsFlashcardTab: React.FC = () => {
         : state.topics.filter((t) => t.courseId === selectedCourseId),
     [state.topics, selectedCourseId]
   );
+
+  const scopedAllCards = useMemo(() => {
+    const topicIds = new Set(scopedTopics.map((t) => t.id));
+    return state.cards.filter((c) =>
+      flashcardMode === 'topic' && selectedTopicId !== 'all'
+        ? c.topicId === selectedTopicId
+        : topicIds.has(c.topicId)
+    );
+  }, [scopedTopics, state.cards, flashcardMode, selectedTopicId]);
 
   const todaySession = useMemo(
     () => buildTodaySessionQueue(state, selectedCourseId),
@@ -47,10 +86,20 @@ export const TopicsFlashcardTab: React.FC = () => {
       }
       return getDueCards(state.cards, selectedTopicId);
     }
-    return state.cards.filter((c) =>
-      selectedTopicId === 'all' ? topicIds.has(c.topicId) : c.topicId === selectedTopicId
-    );
-  }, [flashcardMode, todaySession.allSessionCards, scopedTopics, studyScope, selectedTopicId, state.cards]);
+    return scopedAllCards;
+  }, [
+    flashcardMode,
+    todaySession.allSessionCards,
+    scopedTopics,
+    studyScope,
+    selectedTopicId,
+    state.cards,
+    scopedAllCards,
+  ]);
+
+  // Connected pool for the 6 extra review modes (uses active SRS queue, or falls back to scoped cards if queue finished)
+  const connectedDeck = studyQueue.length > 0 ? studyQueue : scopedAllCards;
+  const effectiveTopicId = flashcardMode === 'topic' ? selectedTopicId : 'all';
 
   const currentCard = studyQueue[cardCursor] ?? studyQueue[0] ?? null;
   const currentCardTopic = currentCard
@@ -70,8 +119,18 @@ export const TopicsFlashcardTab: React.FC = () => {
     }
   };
 
+  const jumpToFlashcardTopic = (topicId: string) => {
+    setFlashcardMode('topic');
+    setSelectedTopicId(topicId);
+    setStudyScope('all');
+    setCardCursor(0);
+    setIsFlipped(false);
+    setReviewMode('flashcard');
+  };
+
   return (
     <div className="stack-lg">
+      {/* Top Deck & Topic Selector */}
       <div className="toolbar-row">
         <div className="toolbar-group">
           <div className="segmented">
@@ -124,187 +183,251 @@ export const TopicsFlashcardTab: React.FC = () => {
         </button>
       </div>
 
-      <div className="flashcard-stage">
-        <div className="study-scope-bar">
-          {flashcardMode === 'topic' ? (
-            <div className="segmented">
-              <button
-                className={studyScope === 'due' ? 'active' : ''}
-                onClick={() => {
-                  setStudyScope('due');
-                  setCardCursor(0);
-                  setIsFlipped(false);
-                }}
-              >
-                Đến hạn ôn
-              </button>
-              <button
-                className={studyScope === 'all' ? 'active' : ''}
-                onClick={() => {
-                  setStudyScope('all');
-                  setCardCursor(0);
-                  setIsFlipped(false);
-                }}
-              >
-                Tất cả thẻ
-              </button>
-            </div>
-          ) : (
-            <span className="pill pill-soft">
-              Gồm {todaySession.overdueCards.length} quá hạn • {todaySession.dueReviewCards.length}{' '}
-              đến hạn • {todaySession.newToLearnCards.length} thẻ mới
-            </span>
-          )}
+      {/* 7 Connected Study Modes (Flashcard core + 6 diverse practice modes) */}
+      <div className="subtab-strip" role="tablist" aria-label="Chế độ ôn thẻ">
+        {REVIEW_MODES.map((m) => (
+          <button
+            key={m.id}
+            className={`subtab-btn ${reviewMode === m.id ? 'active' : ''}`}
+            onClick={() => setReviewMode(m.id)}
+          >
+            {m.icon}
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
 
-          {currentCard && (
-            <span className="muted-text small-text">
-              Thẻ {Math.min(cardCursor + 1, studyQueue.length)} / {studyQueue.length} • Lần lặp:{' '}
-              {currentCard.repetitions} • Hệ số dễ: {currentCard.easeFactor}
-            </span>
-          )}
-        </div>
-
-        {!currentCard ? (
-          <div className="empty-box card">
-            <Check size={36} className="accent-text-teal" />
-            <h3>Bạn đã hoàn thành toàn bộ thẻ đến hạn!</h3>
-            <p className="muted-text">
-              Hệ thống SRS đã cập nhật lịch ôn kế tiếp cho từng thẻ. Bạn có thể chuyển sang chế độ
-              &ldquo;Theo chủ đề → Tất cả thẻ&rdquo; để ôn tự do hoặc sang mục Luyện tập.
-            </p>
-            <div className="toolbar-group">
-              <button
-                className="btn btn-secondary"
-                onClick={() => {
-                  setFlashcardMode('topic');
-                  setStudyScope('all');
-                  setCardCursor(0);
-                }}
-              >
-                Ôn tự do tất cả thẻ
-              </button>
-              <button className="btn btn-primary" onClick={() => setActiveTab('practice')}>
-                Sang mục Luyện tập
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flashcard-wrapper">
-            <div
-              className={`flashcard-box ${isFlipped ? 'is-flipped' : ''}`}
-              onClick={() => setIsFlipped((f) => !f)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
-                  e.preventDefault();
-                  setIsFlipped((f) => !f);
-                }
-              }}
-            >
-              <div className="flashcard-top-meta">
-                <div className="toolbar-group">
-                  <span className="pill">{currentCard.partOfSpeech}</span>
-                  {currentCardTopic && (
-                    <span className="pill pill-soft">{currentCardTopic.title}</span>
-                  )}
-                </div>
+      {reviewMode === 'flashcard' && (
+        <div className="flashcard-stage">
+          <div className="study-scope-bar">
+            {flashcardMode === 'topic' ? (
+              <div className="segmented">
                 <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakText(currentCard.word, {
-                      lang: state.settings.ttsLang,
-                      rate: state.settings.ttsRate,
-                    });
+                  className={studyScope === 'due' ? 'active' : ''}
+                  onClick={() => {
+                    setStudyScope('due');
+                    setCardCursor(0);
+                    setIsFlipped(false);
                   }}
                 >
-                  <Volume2 size={16} /> Nghe phát âm
+                  Đến hạn ôn
                 </button>
-              </div>
-
-              <div className="flashcard-word">{currentCard.word}</div>
-              {currentCard.phonetic && (
-                <div className="flashcard-phonetic">{currentCard.phonetic}</div>
-              )}
-
-              {!isFlipped ? (
-                <div className="flashcard-hint">
-                  <Eye size={16} /> Nhấn để lật xem nghĩa, cụm từ &amp; ví dụ
-                </div>
-              ) : (
-                <div className="flashcard-back" onClick={(e) => e.stopPropagation()}>
-                  <div className="flashcard-meaning">{currentCard.meaning}</div>
-
-                  {currentCard.collocations.length > 0 && (
-                    <div className="collocation-row">
-                      {currentCard.collocations.map((col) => (
-                        <span key={col} className="pill pill-soft">
-                          {col}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {currentCard.example && (
-                    <div className="example-box">
-                      <div className="example-en">
-                        <span>“{currentCard.example}”</span>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Nghe câu ví dụ"
-                          onClick={() =>
-                            speakText(currentCard.example, {
-                              lang: state.settings.ttsLang,
-                              rate: state.settings.ttsRate,
-                            })
-                          }
-                        >
-                          <Volume2 size={15} />
-                        </button>
-                      </div>
-                      {currentCard.exampleTranslation && (
-                        <div className="muted-text small-text">
-                          {currentCard.exampleTranslation}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {isFlipped ? (
-              <div className="srs-rating-grid">
-                <button className="srs-btn srs-again" onClick={() => handleRate(1)}>
-                  <strong>Quên</strong>
-                  <span>{formatIntervalLabel(currentCard, 1)}</span>
-                </button>
-                <button className="srs-btn srs-hard" onClick={() => handleRate(3)}>
-                  <strong>Khó</strong>
-                  <span>{formatIntervalLabel(currentCard, 3)}</span>
-                </button>
-                <button className="srs-btn srs-good" onClick={() => handleRate(4)}>
-                  <strong>Nhớ</strong>
-                  <span>{formatIntervalLabel(currentCard, 4)}</span>
-                </button>
-                <button className="srs-btn srs-easy" onClick={() => handleRate(5)}>
-                  <strong>Quá dễ</strong>
-                  <span>{formatIntervalLabel(currentCard, 5)}</span>
+                <button
+                  className={studyScope === 'all' ? 'active' : ''}
+                  onClick={() => {
+                    setStudyScope('all');
+                    setCardCursor(0);
+                    setIsFlipped(false);
+                  }}
+                >
+                  Tất cả thẻ
                 </button>
               </div>
             ) : (
-              <div className="center-row">
-                <button className="btn btn-primary" onClick={() => setIsFlipped(true)}>
-                  <RotateCw size={16} /> Lật thẻ
-                </button>
-              </div>
+              <span className="pill pill-soft">
+                Gồm {todaySession.overdueCards.length} quá hạn • {todaySession.dueReviewCards.length}{' '}
+                đến hạn • {todaySession.newToLearnCards.length} thẻ mới
+              </span>
+            )}
+
+            {currentCard && (
+              <span className="muted-text small-text">
+                Thẻ {Math.min(cardCursor + 1, studyQueue.length)} / {studyQueue.length} • Lần lặp:{' '}
+                {currentCard.repetitions} • Hệ số dễ: {currentCard.easeFactor}
+              </span>
             )}
           </div>
-        )}
-      </div>
+
+          {!currentCard ? (
+            <div className="empty-box card">
+              <Check size={36} className="accent-text-teal" />
+              <h3>Bạn đã hoàn thành toàn bộ thẻ Flashcard đến hạn!</h3>
+              <p className="muted-text">
+                Flashcard đã ghi nhận lịch ôn SM-2 cho từng thẻ. Bạn có thể luyện thêm qua các chế
+                độ <strong>Kết hợp</strong>, <strong>Hội thoại IELTS</strong>,{' '}
+                <strong>Đọc hiểu</strong> hoặc <strong>Test</strong> ngay ở thanh trên.
+              </p>
+              <div className="toolbar-group">
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setFlashcardMode('topic');
+                    setStudyScope('all');
+                    setCardCursor(0);
+                  }}
+                >
+                  Ôn tự do tất cả thẻ
+                </button>
+                <button className="btn btn-primary" onClick={() => setReviewMode('combined')}>
+                  Chuyển sang Kết hợp
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flashcard-wrapper">
+              <div
+                className={`flashcard-box ${isFlipped ? 'is-flipped' : ''}`}
+                onClick={() => setIsFlipped((f) => !f)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    setIsFlipped((f) => !f);
+                  }
+                }}
+              >
+                <div className="flashcard-top-meta">
+                  <div className="toolbar-group">
+                    <span className="pill">{currentCard.partOfSpeech}</span>
+                    {currentCardTopic && (
+                      <span className="pill pill-soft">{currentCardTopic.title}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakText(currentCard.word, {
+                        lang: state.settings.ttsLang,
+                        rate: state.settings.ttsRate,
+                      });
+                    }}
+                  >
+                    <Volume2 size={16} /> Nghe phát âm
+                  </button>
+                </div>
+
+                <div className="flashcard-word">{currentCard.word}</div>
+                {currentCard.phonetic && (
+                  <div className="flashcard-phonetic">{currentCard.phonetic}</div>
+                )}
+
+                {!isFlipped ? (
+                  <div className="flashcard-hint">
+                    <Eye size={16} /> Nhấn để lật xem nghĩa, cụm từ &amp; ví dụ
+                  </div>
+                ) : (
+                  <div className="flashcard-back" onClick={(e) => e.stopPropagation()}>
+                    <div className="flashcard-meaning">{currentCard.meaning}</div>
+
+                    {currentCard.collocations.length > 0 && (
+                      <div className="collocation-row">
+                        {currentCard.collocations.map((col) => (
+                          <span key={col} className="pill pill-soft">
+                            {col}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {currentCard.example && (
+                      <div className="example-box">
+                        <div className="example-en">
+                          <span>“{currentCard.example}”</span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Nghe câu ví dụ"
+                            onClick={() =>
+                              speakText(currentCard.example, {
+                                lang: state.settings.ttsLang,
+                                rate: state.settings.ttsRate,
+                              })
+                            }
+                          >
+                            <Volume2 size={15} />
+                          </button>
+                        </div>
+                        {currentCard.exampleTranslation && (
+                          <div className="muted-text small-text">
+                            {currentCard.exampleTranslation}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {isFlipped ? (
+                <div className="srs-rating-grid">
+                  <button className="srs-btn srs-again" onClick={() => handleRate(1)}>
+                    <strong>Quên</strong>
+                    <span>{formatIntervalLabel(currentCard, 1)}</span>
+                  </button>
+                  <button className="srs-btn srs-hard" onClick={() => handleRate(3)}>
+                    <strong>Khó</strong>
+                    <span>{formatIntervalLabel(currentCard, 3)}</span>
+                  </button>
+                  <button className="srs-btn srs-good" onClick={() => handleRate(4)}>
+                    <strong>Nhớ</strong>
+                    <span>{formatIntervalLabel(currentCard, 4)}</span>
+                  </button>
+                  <button className="srs-btn srs-easy" onClick={() => handleRate(5)}>
+                    <strong>Quá dễ</strong>
+                    <span>{formatIntervalLabel(currentCard, 5)}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="center-row">
+                  <button className="btn btn-primary" onClick={() => setIsFlipped(true)}>
+                    <RotateCw size={16} /> Lật thẻ
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {reviewMode === 'combined' && (
+        <CombinedReviewMode
+          cards={connectedDeck}
+          allPoolCards={scopedAllCards}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
+
+      {reviewMode === 'ielts-dialogue' && (
+        <IeltsDialogueReviewMode
+          cards={connectedDeck}
+          selectedTopicId={effectiveTopicId}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
+
+      {reviewMode === 'grammar' && (
+        <GrammarReviewMode
+          cards={connectedDeck}
+          allPoolCards={scopedAllCards}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
+
+      {reviewMode === 'reading-cloze' && (
+        <ReadingClozeReviewMode
+          cards={connectedDeck}
+          selectedTopicId={effectiveTopicId}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
+
+      {reviewMode === 'test' && (
+        <TestQuizReviewMode
+          cards={connectedDeck}
+          allPoolCards={scopedAllCards}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
+
+      {reviewMode === 'dictation' && (
+        <DictationReviewMode
+          cards={connectedDeck}
+          onOpenFlashcardForCard={jumpToFlashcardTopic}
+        />
+      )}
     </div>
   );
 };

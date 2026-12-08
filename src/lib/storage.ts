@@ -38,6 +38,10 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
     conversations: Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations,
     grammarLessons: Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons,
     readingPassages: Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages,
+    ieltsDialogues: Array.isArray(candidate.ieltsDialogues) ? candidate.ieltsDialogues : seed.ieltsDialogues,
+    customClozeItems: Array.isArray(candidate.customClozeItems)
+      ? candidate.customClozeItems
+      : seed.customClozeItems,
     dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
     settings: {
       ...seed.settings,

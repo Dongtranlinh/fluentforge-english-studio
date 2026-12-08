@@ -524,6 +524,136 @@ export function createInitialSeedState(): AppDataState {
         focusWord: 'deliberate',
       },
     ],
+    ieltsDialogues: [
+      {
+        id: 'ielts-p1-1',
+        part: 1,
+        topicId: 'topic-natural-conv',
+        title: 'Part 1: Daily Work & Team Check-ins',
+        formatLabel: 'Part 1 — Hội thoại ngắn đời sống & công việc (IELTS Format)',
+        passage: [
+          'Examiner: How do you usually stay organized with your team during busy weeks?',
+          'Candidate: We usually touch base every Monday morning so everyone stays on the same page. Whenever a technical issue pops up, we figure out the root cause together before calling it a day. I also ask teammates to keep me posted if any deadline shifts.',
+        ],
+        targetWords: ['touch base', 'on the same page', 'figure out', 'keep me posted'],
+        questions: [
+          {
+            id: 'iq-1',
+            question: 'Cụm từ "touch base" trong đoạn hội thoại Part 1 có nghĩa gần nhất với điều gì?',
+            options: [
+              'Liên lạc ngắn để cập nhật tình hình',
+              'Nghỉ làm sớm vào cuối ngày',
+              'Hủy bỏ toàn bộ kế hoạch tuần',
+            ],
+            correctIndex: 0,
+            explanation: '"Touch base" nghĩa là trao đổi/liên lạc ngắn để cập nhật tiến độ với nhau.',
+          },
+          {
+            id: 'iq-2',
+            question: 'Tại sao người nói muốn "on the same page" vào sáng thứ Hai?',
+            options: [
+              'Để mọi người đọc cùng một cuốn sách',
+              'Để cả nhóm cùng chung cách hiểu và đồng thuận mục tiêu',
+              'Để tăng thêm thời gian họp',
+            ],
+            correctIndex: 1,
+            explanation: '"On the same page" diễn tả việc các thành viên hiểu thống nhất về kế hoạch.',
+          },
+        ],
+      },
+      {
+        id: 'ielts-p2-1',
+        part: 2,
+        topicId: 'topic-daily-tech',
+        title: 'Part 2: Improving a Slow Team Workflow',
+        formatLabel: 'Part 2 — Đoạn mô tả trải nghiệm & giải pháp (IELTS Format)',
+        passage: [
+          'Last quarter, our product team noticed that manual quality checks had become a severe bottleneck. Although a complete system rebuild sounded attractive, it was not economically feasible within our tight schedule.',
+          'Instead, we decided to streamline the review checklist and leverage lightweight automation scripts. By choosing to iterate in small weekly steps, we cut release delays in half without disrupting daily operations.',
+        ],
+        targetWords: ['bottleneck', 'feasible', 'streamline', 'leverage', 'iterate'],
+        questions: [
+          {
+            id: 'iq-3',
+            question: 'Trong đoạn Part 2, từ "feasible" mô tả điều gì về phương án xây lại toàn bộ hệ thống?',
+            options: [
+              'Quá dễ dàng và nhanh chóng',
+              'Không khả thi về mặt chi phí và thời gian lúc đó',
+              'Bắt buộc phải thực hiện ngay lập tức',
+            ],
+            correctIndex: 1,
+            explanation: '"Not economically feasible" nghĩa là không khả thi về mặt kinh tế/nguồn lực.',
+          },
+          {
+            id: 'iq-4',
+            question: 'Hành động "streamline" và "iterate" giúp nhóm đạt kết quả gì?',
+            options: [
+              'Tinh giản quy trình và cải tiến dần hàng tuần để giảm chậm trễ',
+              'Tăng thêm nhiều bước kiểm tra thủ công hơn',
+              'Ngừng phát hành sản phẩm trong cả quý',
+            ],
+            correctIndex: 0,
+            explanation: '"Streamline" là tinh giản cho mượt mà và "iterate" là cải tiến lặp lại theo từng vòng nhỏ.',
+          },
+        ],
+      },
+      {
+        id: 'ielts-p3-1',
+        part: 3,
+        topicId: 'topic-critical-thinking',
+        title: 'Part 3: Active Output vs Passive Exposure',
+        formatLabel: 'Part 3 — Thảo luận phân tích & phản biện sâu (IELTS Format)',
+        passage: [
+          'Interviewer: Why do many adult learners struggle to retain new vocabulary even after reading extensively?',
+          'Expert: From a cognitive perspective, passive reading rarely forces deep memory retention. Learners often miss the subtle nuance between formal and casual expressions unless they engage in deliberate practice. Presenting a compelling summary out loud in your own words turns passive recognition into active fluency.',
+        ],
+        targetWords: ['perspective', 'retention', 'nuance', 'deliberate', 'compelling'],
+        questions: [
+          {
+            id: 'iq-5',
+            question: 'Từ "nuance" trong câu trả lời Part 3 đề cập đến điều gì?',
+            options: [
+              'Số lượng từ vựng khổng lồ trong từ điển',
+              'Sắc thái tinh tế giữa cách diễn đạt trang trọng và thân mật',
+              'Tốc độ đọc nhanh của người học',
+            ],
+            correctIndex: 1,
+            explanation: '"Subtle nuance" chỉ sắc thái ý nghĩa nhỏ nhưng quan trọng trong ngữ cảnh.',
+          },
+          {
+            id: 'iq-6',
+            question: 'Theo chuyên gia, yếu tố nào giúp tăng "memory retention" thật sự?',
+            options: [
+              'Chỉ đọc lướt qua nhiều bài báo mà không ghi chép',
+              'Luyện tập có chủ đích (deliberate practice) và tự tóm tắt lại thành tiếng',
+              'Học thuộc danh sách từ đơn lẻ không có ngữ cảnh',
+            ],
+            correctIndex: 1,
+            explanation: 'Bài nhấn mạnh luyện tập có chủ đích (deliberate practice) và nói tóm tắt lại bằng ngôn từ của mình.',
+          },
+        ],
+      },
+    ],
+    customClozeItems: [
+      {
+        id: 'cloze-1',
+        topicId: 'topic-daily-tech',
+        title: 'Đoạn văn mẫu: Tối ưu quy trình nhóm',
+        kind: 'paragraph',
+        templateText:
+          'When manual testing creates a [[bottleneck]], teams should [[streamline]] repetitive steps first. Rather than waiting months for a huge overhaul, it is more [[feasible]] to [[leverage]] small tools and [[iterate]] every week.',
+        createdAt: now,
+      },
+      {
+        id: 'cloze-2',
+        topicId: 'topic-natural-conv',
+        title: 'Hội thoại mẫu: Cập nhật công việc cuối tuần',
+        kind: 'dialogue',
+        templateText:
+          'Alex: Hey, did you [[figure out]] why the export failed?\nYou: Yes! Just a minor bug. Let us [[touch base]] tomorrow so we stay [[on the same page]].\nAlex: Great, [[keep me posted]] if anything changes.',
+        createdAt: now,
+      },
+    ],
     thinkingSessions: [
       {
         id: 'session-deep-focus',

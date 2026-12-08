@@ -3,6 +3,7 @@ import { User } from '@supabase/supabase-js';
 import {
   AppDataState,
   Course,
+  CustomClozeItem,
   MainTab,
   MistakeDetail,
   PartOfSpeech,
@@ -106,6 +107,13 @@ interface AppContextValue {
   }) => ThinkingSession;
   updateThinkingSession: (sessionId: string, patch: Partial<ThinkingSession>) => void;
   deleteThinkingSession: (sessionId: string) => void;
+  addCustomClozeItem: (input: {
+    topicId: string;
+    title: string;
+    kind: 'paragraph' | 'dialogue';
+    templateText: string;
+  }) => CustomClozeItem;
+  deleteCustomClozeItem: (id: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   exportBackup: () => void;
   importBackup: (rawJson: string) => void;
@@ -606,6 +614,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const addCustomClozeItem = useCallback(
+    (input: {
+      topicId: string;
+      title: string;
+      kind: 'paragraph' | 'dialogue';
+      templateText: string;
+    }) => {
+      const now = new Date().toISOString();
+      const item: CustomClozeItem = {
+        id: makeId('cloze'),
+        topicId: input.topicId,
+        title: input.title.trim(),
+        kind: input.kind,
+        templateText: input.templateText.trim(),
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        customClozeItems: [item, ...prev.customClozeItems],
+        updatedAt: now,
+      }));
+      return item;
+    },
+    []
+  );
+
+  const deleteCustomClozeItem = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      customClozeItems: prev.customClozeItems.filter((c) => c.id !== id),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setState((prev) => ({
       ...prev,
@@ -691,6 +733,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     createThinkingSession,
     updateThinkingSession,
     deleteThinkingSession,
+    addCustomClozeItem,
+    deleteCustomClozeItem,
     updateSettings,
     exportBackup,
     importBackup,

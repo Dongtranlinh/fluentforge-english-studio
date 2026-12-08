@@ -95,6 +95,28 @@ export interface ReadingPassage {
   questions: ReadingQuestion[];
 }
 
+export type IeltsPart = 1 | 2 | 3;
+
+export interface IeltsDialogueItem {
+  id: string;
+  part: IeltsPart;
+  topicId: string;
+  title: string;
+  formatLabel: string;
+  passage: string[];
+  targetWords: string[];
+  questions: ReadingQuestion[];
+}
+
+export interface CustomClozeItem {
+  id: string;
+  topicId: string;
+  title: string;
+  kind: 'paragraph' | 'dialogue';
+  templateText: string;
+  createdAt: string;
+}
+
 export interface DictationItem {
   id: string;
   topicId: string;
@@ -177,6 +199,8 @@ export interface AppDataState {
   conversations: ConversationScenario[];
   grammarLessons: GrammarLesson[];
   readingPassages: ReadingPassage[];
+  ieltsDialogues: IeltsDialogueItem[];
+  customClozeItems: CustomClozeItem[];
   dictationItems: DictationItem[];
   thinkingSessions: ThinkingSession[];
   practiceLogs: PracticeLog[];
@@ -186,6 +210,15 @@ export interface AppDataState {
 
 export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'library' | 'settings';
 export type PracticeMainTab = 'skills' | 'thinking';
+export type ReviewSubMode =
+  | 'flashcard'
+  | 'combined'
+  | 'ielts-dialogue'
+  | 'grammar'
+  | 'reading-cloze'
+  | 'test'
+  | 'dictation';
+
 export type PracticeSubTab =
   | 'learn'
   | 'speaking'

@@ -12,6 +12,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getSupabaseConfig } from '../../lib/supabase';
 
 export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAuth }) => {
   const {
@@ -29,6 +30,10 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
 
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const supabaseCheck = getSupabaseConfig(
+    state.settings.customSupabaseUrl,
+    state.settings.customSupabaseAnonKey
+  );
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -129,12 +134,15 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
           )}
 
           <label className="field">
-            <span>Supabase Project URL (tùy chọn override .env)</span>
+            <span>Supabase Project URL (dạng https://xxxx.supabase.co)</span>
             <input
               placeholder="https://xxxxx.supabase.co"
               value={state.settings.customSupabaseUrl}
               onChange={(e) => updateSettings({ customSupabaseUrl: e.target.value })}
             />
+            {supabaseCheck.warning && (
+              <span className="small-text highlight-text">{supabaseCheck.warning}</span>
+            )}
           </label>
           <label className="field">
             <span>Supabase Anon Public Key</span>

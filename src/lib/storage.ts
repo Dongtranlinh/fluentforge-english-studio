@@ -161,59 +161,113 @@ export async function pushStateToSupabase(
   }
 
   // Mirror core entities into relational tables so user can inspect/query directly in Supabase Table Editor
-  if (state.topics.length > 0) {
-    const topicRows = state.topics.map((t) => ({
-      id: t.id,
-      user_id: userId,
-      title: t.title,
-      description: t.description,
-      category: t.category,
-      color: t.color,
-      source_session_id: t.sourceSessionId ?? null,
-      created_at: t.createdAt,
-    }));
-    await client.from('topics').upsert(topicRows, { onConflict: 'id' });
+  const { error: topicsUpsertErr } =
+    state.topics.length > 0
+      ? await client.from('topics').upsert(
+          state.topics.map((t) => ({
+            id: t.id,
+            user_id: userId,
+            title: t.title,
+            description: t.description,
+            category: t.category,
+            color: t.color,
+            source_session_id: t.sourceSessionId ?? null,
+            created_at: t.createdAt,
+          })),
+          { onConflict: 'id' }
+        )
+      : { error: null };
+  if (topicsUpsertErr) {
+    throw toSupabaseError(topicsUpsertErr);
   }
 
-  if (state.cards.length > 0) {
-    const cardRows = state.cards.map((c) => ({
-      id: c.id,
-      user_id: userId,
-      topic_id: c.topicId,
-      word: c.word,
-      phonetic: c.phonetic,
-      part_of_speech: c.partOfSpeech,
-      meaning: c.meaning,
-      example: c.example,
-      example_translation: c.exampleTranslation,
-      collocations: c.collocations,
-      ease_factor: c.easeFactor,
-      interval_days: c.interval,
-      repetitions: c.repetitions,
-      next_review_at: c.nextReviewAt,
-      total_reviews: c.totalReviews,
-      correct_count: c.correctCount,
-      created_at: c.createdAt,
-    }));
-    await client.from('vocab_cards').upsert(cardRows, { onConflict: 'id' });
+  const { data: remoteTopics } = await client.from('topics').select('id').eq('user_id', userId);
+  if (remoteTopics) {
+    const localTopicIds = new Set(state.topics.map((t) => t.id));
+    const removedTopicIds = remoteTopics.map((r) => r.id as string).filter((id) => !localTopicIds.has(id));
+    if (removedTopicIds.length > 0) {
+      await client.from('topics').delete().eq('user_id', userId).in('id', removedTopicIds);
+    }
   }
 
-  if (state.thinkingSessions.length > 0) {
-    const sessionRows = state.thinkingSessions.map((s) => ({
-      id: s.id,
-      user_id: userId,
-      title: s.title,
-      source_type: s.sourceType,
-      source_url: s.sourceUrl,
-      content_text: s.contentText,
-      linked_topic_id: s.linkedTopicId,
-      speak_transcript: s.speakTranscript,
-      speak_duration_sec: s.speakDurationSec,
-      rewrite_text: s.rewriteText,
-      ai_feedback: s.aiFeedback ?? null,
-      created_at: s.createdAt,
-      updated_at: s.updatedAt,
-    }));
-    await client.from('thinking_sessions').upsert(sessionRows, { onConflict: 'id' });
+  const { error: cardsUpsertErr } =
+    state.cards.length > 0
+      ? await client.from('vocab_cards').upsert(
+          state.cards.map((c) => ({
+            id: c.id,
+            user_id: userId,
+            topic_id: c.topicId,
+            word: c.word,
+            phonetic: c.phonetic,
+            part_of_speech: c.partOfSpeech,
+            meaning: c.meaning,
+            example: c.example,
+            example_translation: c.exampleTranslation,
+            collocations: c.collocations,
+            ease_factor: c.easeFactor,
+            interval_days: c.interval,
+            repetitions: c.repetitions,
+            next_review_at: c.nextReviewAt,
+            total_reviews: c.totalReviews,
+            correct_count: c.correctCount,
+            created_at: c.createdAt,
+          })),
+          { onConflict: 'id' }
+        )
+      : { error: null };
+  if (cardsUpsertErr) {
+    throw toSupabaseError(cardsUpsertErr);
+  }
+
+  const { data: remoteCards } = await client.from('vocab_cards').select('id').eq('user_id', userId);
+  if (remoteCards) {
+    const localCardIds = new Set(state.cards.map((c) => c.id));
+    const removedCardIds = remoteCards.map((r) => r.id as string).filter((id) => !localCardIds.has(id));
+    if (removedCardIds.length > 0) {
+      await client.from('vocab_cards').delete().eq('user_id', userId).in('id', removedCardIds);
+    }
+  }
+
+  const { error: sessionsUpsertErr } =
+    state.thinkingSessions.length > 0
+      ? await client.from('thinking_sessions').upsert(
+          state.thinkingSessions.map((s) => ({
+            id: s.id,
+            user_id: userId,
+            title: s.title,
+            source_type: s.sourceType,
+            source_url: s.sourceUrl,
+            content_text: s.contentText,
+            linked_topic_id: s.linkedTopicId,
+            speak_transcript: s.speakTranscript,
+            speak_duration_sec: s.speakDurationSec,
+            rewrite_text: s.rewriteText,
+            ai_feedback: s.aiFeedback ?? null,
+            created_at: s.createdAt,
+            updated_at: s.updatedAt,
+          })),
+          { onConflict: 'id' }
+        )
+      : { error: null };
+  if (sessionsUpsertErr) {
+    throw toSupabaseError(sessionsUpsertErr);
+  }
+
+  const { data: remoteSessions } = await client
+    .from('thinking_sessions')
+    .select('id')
+    .eq('user_id', userId);
+  if (remoteSessions) {
+    const localSessionIds = new Set(state.thinkingSessions.map((s) => s.id));
+    const removedSessionIds = remoteSessions
+      .map((r) => r.id as string)
+      .filter((id) => !localSessionIds.has(id));
+    if (removedSessionIds.length > 0) {
+      await client
+        .from('thinking_sessions')
+        .delete()
+        .eq('user_id', userId)
+        .in('id', removedSessionIds);
+    }
   }
 }

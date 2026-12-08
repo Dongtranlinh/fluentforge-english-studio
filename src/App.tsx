@@ -96,7 +96,23 @@ const Shell: React.FC = () => {
             {navItems.find((n) => n.id === activeTab)?.label}
           </div>
           <div className="topbar-actions">
-            {syncStatus.isSyncing && <span className="pill pill-soft">Đang đồng bộ...</span>}
+            {user && syncStatus.isSyncing && (
+              <span className="pill pill-amber">Đang tự lưu Cloud...</span>
+            )}
+            {user && !syncStatus.isSyncing && syncStatus.error && (
+              <span className="pill" style={{ color: 'var(--danger)' }} title={syncStatus.error}>
+                Lỗi đồng bộ Cloud
+              </span>
+            )}
+            {user && !syncStatus.isSyncing && !syncStatus.error && syncStatus.lastSyncedAt && (
+              <span className="pill pill-teal hide-mobile">
+                Đã tự lưu Supabase{' '}
+                {new Date(syncStatus.lastSyncedAt).toLocaleTimeString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            )}
             <button
               className="icon-btn"
               title="Đổi giao diện Sáng / Tối"

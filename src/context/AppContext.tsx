@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from '@supabase/supabase-js';
 import {
   AppDataState,
@@ -94,6 +94,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     lastSyncedAt: null,
     error: null,
   });
+  const skipNextAutoPushRef = useRef(false);
+  const hasPulledInitialRef = useRef(false);
 
   const supabaseConfig = useMemo(
     () => getSupabaseConfig(state.settings.customSupabaseUrl, state.settings.customSupabaseAnonKey),
@@ -150,18 +152,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Pull from Supabase automatically upon login
   useEffect(() => {
-    if (!supabase || !user) return;
+    if (!supabase || !user) {
+      hasPulledInitialRef.current = false;
+      return;
+    }
     let active = true;
     setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
 
     pullStateFromSupabase(supabase, user.id)
-      .then((remote) => {
+      .then(async (remote) => {
         if (!active) return;
+        hasPulledInitialRef.current = true;
         if (remote) {
           setState((local) => {
             const localTime = new Date(local.updatedAt).getTime();
             const remoteTime = new Date(remote.updatedAt).getTime();
             if (remoteTime >= localTime) {
+              skipNextAutoPushRef.current = true;
               return {
                 ...remote,
                 settings: {
@@ -174,7 +181,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
             return local;
           });
+        } else {
+          // Brand-new cloud account: push initial local workspace immediately
+          await pushStateToSupabase(supabase, user.id, state);
         }
+        if (!active) return;
         setSyncStatus({
           mode: 'cloud',
           isSyncing: false,
@@ -182,18 +193,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           error: null,
         });
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         if (!active) return;
+        hasPulledInitialRef.current = true;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : typeof err === 'object' && err && 'message' in err
+              ? String((err as { message: unknown }).message)
+              : 'Lỗi tải dữ liệu Supabase';
         setSyncStatus((prev) => ({
           ...prev,
           isSyncing: false,
-          error: err.message,
+          error: msg,
         }));
       });
 
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, user]);
 
   const syncNow = useCallback(async () => {
@@ -221,10 +240,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [supabase, user, state]);
 
-  // Debounced auto-push when logged into Supabase
+  // Fast debounced auto-push whenever local state changes while logged into Supabase
   useEffect(() => {
-    if (!supabase || !user) return;
+    if (!supabase || !user || !hasPulledInitialRef.current) return;
+    if (skipNextAutoPushRef.current) {
+      skipNextAutoPushRef.current = false;
+      return;
+    }
+
     const timer = window.setTimeout(() => {
+      setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
       pushStateToSupabase(supabase, user.id, state)
         .then(() => {
           setSyncStatus({
@@ -234,10 +259,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             error: null,
           });
         })
-        .catch((err: Error) => {
-          setSyncStatus((prev) => ({ ...prev, error: err.message }));
+        .catch((err: unknown) => {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : typeof err === 'object' && err && 'message' in err
+                ? String((err as { message: unknown }).message)
+                : 'Lỗi tự động đồng bộ Supabase';
+          setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
         });
-    }, 1800);
+    }, 600);
 
     return () => window.clearTimeout(timer);
   }, [supabase, user, state]);

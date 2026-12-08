@@ -9,15 +9,15 @@ import {
   Mic,
   PenTool,
 } from 'lucide-react';
-import { useApp } from '../../../context/AppContext';
-import { PracticeSubTab } from '../../../types';
-import { LearnMode } from './LearnMode';
-import { SpeakingMode } from './SpeakingMode';
-import { ConversationMode } from './ConversationMode';
-import { GrammarMode } from './GrammarMode';
-import { ReadingMode } from './ReadingMode';
-import { GameMode } from './GameMode';
-import { DictationMode } from './DictationMode';
+import { useApp } from '../../context/AppContext';
+import { PracticeSubTab } from '../../types';
+import { LearnMode } from './practice/LearnMode';
+import { SpeakingMode } from './practice/SpeakingMode';
+import { ConversationMode } from './practice/ConversationMode';
+import { GrammarMode } from './practice/GrammarMode';
+import { ReadingMode } from './practice/ReadingMode';
+import { GameMode } from './practice/GameMode';
+import { DictationMode } from './practice/DictationMode';
 
 const SUB_TABS: { id: PracticeSubTab; label: string; icon: React.ReactNode }[] = [
   { id: 'learn', label: 'Học', icon: <GraduationCap size={15} /> },

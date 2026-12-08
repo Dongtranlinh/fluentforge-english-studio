@@ -1,0 +1,170 @@
+export type PartOfSpeech = 'noun' | 'verb' | 'adj' | 'adv' | 'phrase' | 'idiom' | 'other';
+
+export interface Topic {
+  id: string;
+  title: string;
+  description: string;
+  category: 'core' | 'thinking-studio' | 'custom';
+  color: string;
+  sourceSessionId?: string;
+  createdAt: string;
+}
+
+export interface VocabCard {
+  id: string;
+  topicId: string;
+  word: string;
+  phonetic: string;
+  partOfSpeech: PartOfSpeech;
+  meaning: string;
+  example: string;
+  exampleTranslation: string;
+  collocations: string[];
+  notes?: string;
+  // SM-2 Spaced Repetition fields
+  easeFactor: number;
+  interval: number; // days
+  repetitions: number;
+  nextReviewAt: string;
+  lastReviewedAt?: string;
+  totalReviews: number;
+  correctCount: number;
+  createdAt: string;
+}
+
+export type SrsQuality = 1 | 3 | 4 | 5; // Again=1, Hard=3, Good=4, Easy=5
+
+export interface DialogueLine {
+  speaker: 'AI' | 'You';
+  roleName: string;
+  text: string;
+  translation: string;
+  tip?: string;
+}
+
+export interface ConversationScenario {
+  id: string;
+  topicId: string;
+  title: string;
+  context: string;
+  lines: DialogueLine[];
+}
+
+export interface GrammarQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface GrammarLesson {
+  id: string;
+  topicId: string;
+  title: string;
+  pattern: string;
+  explanation: string;
+  examples: { en: string; vi: string }[];
+  questions: GrammarQuestion[];
+}
+
+export interface ReadingQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface ReadingPassage {
+  id: string;
+  topicId: string;
+  title: string;
+  level: 'B1' | 'B2' | 'C1';
+  paragraphs: string[];
+  targetWords: string[];
+  questions: ReadingQuestion[];
+}
+
+export interface DictationItem {
+  id: string;
+  topicId: string;
+  sentence: string;
+  hintVi: string;
+  focusWord: string;
+}
+
+export type ThinkingSourceType = 'podcast' | 'article' | 'video';
+
+export interface ThinkingSession {
+  id: string;
+  title: string;
+  sourceType: ThinkingSourceType;
+  sourceUrl: string;
+  contentText: string;
+  linkedTopicId: string;
+  speakTranscript: string;
+  speakDurationSec: number;
+  rewriteText: string;
+  aiFeedback?: string;
+  selfCheckCompleted: {
+    usedNewVocab: boolean;
+    spokeOutLoud: boolean;
+    checkedGrammar: boolean;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PracticeMode =
+  | 'flashcard'
+  | 'learn'
+  | 'speaking'
+  | 'conversation'
+  | 'grammar'
+  | 'reading'
+  | 'game'
+  | 'dictation'
+  | 'thinking';
+
+export interface PracticeLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  mode: PracticeMode;
+  topicId?: string;
+  score?: number;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface UserSettings {
+  theme: 'light' | 'dark';
+  ttsRate: number;
+  ttsLang: 'en-US' | 'en-GB';
+  geminiApiKey: string;
+  customSupabaseUrl: string;
+  customSupabaseAnonKey: string;
+}
+
+export interface AppDataState {
+  topics: Topic[];
+  cards: VocabCard[];
+  conversations: ConversationScenario[];
+  grammarLessons: GrammarLesson[];
+  readingPassages: ReadingPassage[];
+  dictationItems: DictationItem[];
+  thinkingSessions: ThinkingSession[];
+  practiceLogs: PracticeLog[];
+  settings: UserSettings;
+  updatedAt: string;
+}
+
+export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'thinking' | 'settings';
+export type PracticeSubTab =
+  | 'learn'
+  | 'speaking'
+  | 'conversation'
+  | 'grammar'
+  | 'reading'
+  | 'game'
+  | 'dictation';

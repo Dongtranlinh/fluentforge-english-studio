@@ -1,0 +1,204 @@
+import { SupabaseClient } from '@supabase/supabase-js';
+import { AppDataState } from '../types';
+import { createInitialSeedState } from '../data/seedData';
+
+const STORAGE_KEY = 'fluentforge_english_studio_v1';
+
+export function loadLocalState(): AppDataState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const seed = createInitialSeedState();
+      saveLocalState(seed);
+      return seed;
+    }
+    const parsed = JSON.parse(raw) as Partial<AppDataState>;
+    const seed = createInitialSeedState();
+    return {
+      ...seed,
+      ...parsed,
+      settings: {
+        ...seed.settings,
+        ...(parsed.settings ?? {}),
+      },
+    };
+  } catch {
+    return createInitialSeedState();
+  }
+}
+
+export function saveLocalState(state: AppDataState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (err) {
+    console.error('Failed to save to localStorage:', err);
+  }
+}
+
+export function exportStateAsJson(state: AppDataState): void {
+  const payload = {
+    app: 'FluentForge-English-Studio',
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    data: state,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `english-studio-backup-${dateTag}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function parseImportedBackupJson(rawText: string): AppDataState {
+  const parsed = JSON.parse(rawText) as { data?: Partial<AppDataState> } & Partial<AppDataState>;
+  const candidate = parsed.data ?? parsed;
+
+  if (!Array.isArray(candidate.topics) || !Array.isArray(candidate.cards)) {
+    throw new Error('File JSON không đúng định dạng sao lưu của FluentForge (thiếu topics hoặc cards).');
+  }
+
+  const seed = createInitialSeedState();
+  return {
+    ...seed,
+    ...candidate,
+    topics: candidate.topics,
+    cards: candidate.cards,
+    thinkingSessions: Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : [],
+    practiceLogs: Array.isArray(candidate.practiceLogs) ? candidate.practiceLogs : [],
+    conversations: Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations,
+    grammarLessons: Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons,
+    readingPassages: Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages,
+    dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
+    settings: {
+      ...seed.settings,
+      ...(candidate.settings ?? {}),
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Syncs full user workspace state with Supabase (`user_workspaces` table).
+ * Also mirrors topics, vocab_cards, and thinking_sessions into relational tables for SQL querying.
+ */
+export async function pullStateFromSupabase(
+  client: SupabaseClient,
+  userId: string
+): Promise<AppDataState | null> {
+  const { data, error } = await client
+    .from('user_workspaces')
+    .select('state_json, updated_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data?.state_json) {
+    return null;
+  }
+
+  const seed = createInitialSeedState();
+  const remote = data.state_json as Partial<AppDataState>;
+  return {
+    ...seed,
+    ...remote,
+    settings: {
+      ...seed.settings,
+      ...(remote.settings ?? {}),
+    },
+    updatedAt: data.updated_at ?? remote.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+export async function pushStateToSupabase(
+  client: SupabaseClient,
+  userId: string,
+  state: AppDataState
+): Promise<void> {
+  // Never store sensitive local-only keys in remote snapshot unless desired; strip geminiApiKey for safety
+  const sanitizedState: AppDataState = {
+    ...state,
+    settings: {
+      ...state.settings,
+      geminiApiKey: '',
+      customSupabaseUrl: '',
+      customSupabaseAnonKey: '',
+    },
+  };
+
+  const { error: workspaceErr } = await client.from('user_workspaces').upsert(
+    {
+      user_id: userId,
+      state_json: sanitizedState,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' }
+  );
+  if (workspaceErr) {
+    throw workspaceErr;
+  }
+
+  // Mirror core entities into relational tables so user can inspect/query directly in Supabase Table Editor
+  if (state.topics.length > 0) {
+    const topicRows = state.topics.map((t) => ({
+      id: t.id,
+      user_id: userId,
+      title: t.title,
+      description: t.description,
+      category: t.category,
+      color: t.color,
+      source_session_id: t.sourceSessionId ?? null,
+      created_at: t.createdAt,
+    }));
+    await client.from('topics').upsert(topicRows, { onConflict: 'id' });
+  }
+
+  if (state.cards.length > 0) {
+    const cardRows = state.cards.map((c) => ({
+      id: c.id,
+      user_id: userId,
+      topic_id: c.topicId,
+      word: c.word,
+      phonetic: c.phonetic,
+      part_of_speech: c.partOfSpeech,
+      meaning: c.meaning,
+      example: c.example,
+      example_translation: c.exampleTranslation,
+      collocations: c.collocations,
+      ease_factor: c.easeFactor,
+      interval_days: c.interval,
+      repetitions: c.repetitions,
+      next_review_at: c.nextReviewAt,
+      total_reviews: c.totalReviews,
+      correct_count: c.correctCount,
+      created_at: c.createdAt,
+    }));
+    await client.from('vocab_cards').upsert(cardRows, { onConflict: 'id' });
+  }
+
+  if (state.thinkingSessions.length > 0) {
+    const sessionRows = state.thinkingSessions.map((s) => ({
+      id: s.id,
+      user_id: userId,
+      title: s.title,
+      source_type: s.sourceType,
+      source_url: s.sourceUrl,
+      content_text: s.contentText,
+      linked_topic_id: s.linkedTopicId,
+      speak_transcript: s.speakTranscript,
+      speak_duration_sec: s.speakDurationSec,
+      rewrite_text: s.rewriteText,
+      ai_feedback: s.aiFeedback ?? null,
+      created_at: s.createdAt,
+      updated_at: s.updatedAt,
+    }));
+    await client.from('thinking_sessions').upsert(sessionRows, { onConflict: 'id' });
+  }
+}

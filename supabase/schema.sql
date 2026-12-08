@@ -1,7 +1,9 @@
 -- ============================================================================
--- FluentForge English Studio — Supabase PostgreSQL Schema & RLS Policies
--- Chạy toàn bộ file này trong Supabase Dashboard -> SQL Editor -> New Query
+-- FluentForge English Studio — Supabase PostgreSQL Schema, Grants & RLS Policies
+-- An toàn để chạy lại nhiều lần trong Supabase Dashboard -> SQL Editor
 -- ============================================================================
+
+grant usage on schema public to anon, authenticated;
 
 -- 1. Snapshot tổng thể giúp đồng bộ nhanh toàn bộ trạng thái app
 create table if not exists public.user_workspaces (
@@ -11,10 +13,13 @@ create table if not exists public.user_workspaces (
 );
 
 alter table public.user_workspaces enable row level security;
+grant select, insert, update, delete on table public.user_workspaces to authenticated;
 
+drop policy if exists "Users manage own workspace" on public.user_workspaces;
 create policy "Users manage own workspace"
   on public.user_workspaces
   for all
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
@@ -31,10 +36,13 @@ create table if not exists public.topics (
 );
 
 alter table public.topics enable row level security;
+grant select, insert, update, delete on table public.topics to authenticated;
 
+drop policy if exists "Users manage own topics" on public.topics;
 create policy "Users manage own topics"
   on public.topics
   for all
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
@@ -61,10 +69,13 @@ create table if not exists public.vocab_cards (
 
 create index if not exists idx_vocab_cards_user_topic on public.vocab_cards(user_id, topic_id);
 alter table public.vocab_cards enable row level security;
+grant select, insert, update, delete on table public.vocab_cards to authenticated;
 
+drop policy if exists "Users manage own vocab_cards" on public.vocab_cards;
 create policy "Users manage own vocab_cards"
   on public.vocab_cards
   for all
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
@@ -86,9 +97,12 @@ create table if not exists public.thinking_sessions (
 );
 
 alter table public.thinking_sessions enable row level security;
+grant select, insert, update, delete on table public.thinking_sessions to authenticated;
 
+drop policy if exists "Users manage own thinking_sessions" on public.thinking_sessions;
 create policy "Users manage own thinking_sessions"
   on public.thinking_sessions
   for all
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

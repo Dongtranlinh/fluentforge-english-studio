@@ -3,13 +3,23 @@ import { CheckCircle2, Volume2, XCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { speakText } from '../../../lib/speech';
 
-export const GrammarMode: React.FC<{ topicId: string }> = ({ topicId }) => {
+interface GrammarModeProps {
+  topicId: string;
+  allowedTopicIds?: string[];
+}
+
+export const GrammarMode: React.FC<GrammarModeProps> = ({ topicId, allowedTopicIds }) => {
   const { state, logPractice } = useApp();
 
   const lessons = useMemo(() => {
-    const filtered = state.grammarLessons.filter((g) => topicId === 'all' || g.topicId === topicId);
+    const allowedSet = allowedTopicIds && allowedTopicIds.length > 0 ? new Set(allowedTopicIds) : null;
+    const filtered = state.grammarLessons.filter((g) => {
+      if (topicId !== 'all') return g.topicId === topicId;
+      if (allowedSet) return allowedSet.has(g.topicId);
+      return true;
+    });
     return filtered.length ? filtered : state.grammarLessons;
-  }, [state.grammarLessons, topicId]);
+  }, [state.grammarLessons, topicId, allowedTopicIds]);
 
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
 
@@ -22,6 +32,7 @@ export const GrammarMode: React.FC<{ topicId: string }> = ({ topicId }) => {
     chosenText: string,
     correctText: string
   ) => {
+    if (selectedAnswers[questionId] !== undefined) return;
     setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
     const isCorrect = optionIdx === correctIdx;
     logPractice('grammar', 1, lessonTopicId, isCorrect ? 100 : 0, {
@@ -89,6 +100,8 @@ export const GrammarMode: React.FC<{ topicId: string }> = ({ topicId }) => {
                       return (
                         <button
                           key={oIdx}
+                          type="button"
+                          disabled={isAnswered}
                           className={cls}
                           onClick={() =>
                             handleChoose(

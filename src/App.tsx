@@ -26,6 +26,7 @@ const Shell: React.FC = () => {
     state,
     activeTab,
     setActiveTab,
+    setReviewFocusActive,
     selectedCourseId,
     startTodaySession,
     user,
@@ -63,7 +64,12 @@ const Shell: React.FC = () => {
             <button
               key={item.id}
               className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => {
+                setActiveTab(item.id);
+                if (item.id === 'flashcards') {
+                  setReviewFocusActive(false);
+                }
+              }}
             >
               {item.icon}
               <span>{item.label}</span>

@@ -39,6 +39,9 @@ create table if not exists public.topics (
 alter table public.topics
   add column if not exists course_id text not null default 'course-english';
 
+alter table public.topics
+  add column if not exists srs_schedule jsonb;
+
 alter table public.topics enable row level security;
 grant select, insert, update, delete on table public.topics to authenticated;
 
@@ -58,10 +61,12 @@ create table if not exists public.vocab_cards (
   word text not null,
   phonetic text default '',
   part_of_speech text default 'noun',
-  meaning text not null,
+  definition_en text default '',
+  meaning text not null default '',
   example text default '',
   example_translation text default '',
   collocations jsonb default '[]'::jsonb,
+  synonyms jsonb default '[]'::jsonb,
   ease_factor numeric(4,2) not null default 2.50,
   interval_days integer not null default 0,
   repetitions integer not null default 0,
@@ -70,6 +75,12 @@ create table if not exists public.vocab_cards (
   correct_count integer not null default 0,
   created_at timestamptz not null default now()
 );
+
+alter table public.vocab_cards
+  add column if not exists definition_en text default '';
+
+alter table public.vocab_cards
+  add column if not exists synonyms jsonb default '[]'::jsonb;
 
 create index if not exists idx_vocab_cards_user_topic on public.vocab_cards(user_id, topic_id);
 alter table public.vocab_cards enable row level security;
@@ -96,9 +107,13 @@ create table if not exists public.thinking_sessions (
   speak_duration_sec integer not null default 0,
   rewrite_text text default '',
   ai_feedback text,
+  annotations jsonb default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.thinking_sessions
+  add column if not exists annotations jsonb default '[]'::jsonb;
 
 alter table public.thinking_sessions enable row level security;
 grant select, insert, update, delete on table public.thinking_sessions to authenticated;

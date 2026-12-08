@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { CalendarClock } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { buildTopicSummaries, TopicUrgencyStatus } from '../../../lib/analytics';
+import { TOPIC_PRIORITY_PRESETS } from '../../../lib/srs';
+import { Topic } from '../../../types';
+import { TopicSrsScheduleModal } from '../../common/TopicSrsScheduleModal';
 
 interface TopicsStatusTableProps {
   searchQuery: string;
@@ -9,6 +13,7 @@ interface TopicsStatusTableProps {
 export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuery }) => {
   const { state, selectedCourseId, setSelectedCourseId, openTopicReview } = useApp();
   const [statusFilter, setStatusFilter] = useState<'all' | TopicUrgencyStatus>('all');
+  const [scheduleTopic, setScheduleTopic] = useState<Topic | null>(null);
 
   const rows = useMemo(() => {
     const base = buildTopicSummaries(state, selectedCourseId);
@@ -94,6 +99,7 @@ export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuer
                   <th>Đến hạn hôm nay</th>
                   <th>Hạn kế tiếp</th>
                   <th>Độ nhớ</th>
+                  <th>Lịch SRS</th>
                   <th>Trạng thái</th>
                   <th></th>
                 </tr>
@@ -140,15 +146,38 @@ export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuer
                       <td>{formatNextDue(row.nextDueDays)}</td>
                       <td>{row.retentionPct !== null ? `${row.retentionPct}%` : '—'}</td>
                       <td>
+                        <button
+                          type="button"
+                          className={`pill ${row.topic.srsSchedule?.enabled ? 'pill-blue' : 'pill-soft'}`}
+                          style={{ border: 'none', cursor: 'pointer' }}
+                          onClick={() => setScheduleTopic(row.topic)}
+                          title="Điều chỉnh lịch Spaced Repetition cho chủ đề này"
+                        >
+                          <CalendarClock size={12} />{' '}
+                          {row.topic.srsSchedule?.enabled
+                            ? `${TOPIC_PRIORITY_PRESETS[row.topic.srsSchedule.priority].shortLabel} (${row.topic.srsSchedule.dailyNewLimit}/ng)`
+                            : 'Mặc định'}
+                        </button>
+                      </td>
+                      <td>
                         <span className={`pill ${statusPillClass(row.status)}`}>{row.status}</span>
                       </td>
                       <td>
-                        <button
-                          className="btn btn-primary btn-sm"
-                          onClick={() => openTopicReview(row.topic.id)}
-                        >
-                          Ôn
-                        </button>
+                        <div className="toolbar-group">
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setScheduleTopic(row.topic)}
+                            title="Điều chỉnh lịch SRS"
+                          >
+                            Lịch
+                          </button>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            onClick={() => openTopicReview(row.topic.id)}
+                          >
+                            Ôn
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -196,18 +225,32 @@ export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuer
                     <span className="small-text muted-text">
                       Mới {row.newCount} / Học {row.learningCount} / Thuộc {row.masteredCount}
                     </span>
-                    <button
-                      className="btn btn-primary btn-sm"
-                      onClick={() => openTopicReview(row.topic.id)}
-                    >
-                      Ôn
-                    </button>
+                    <div className="toolbar-group">
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setScheduleTopic(row.topic)}
+                      >
+                        <CalendarClock size={13} /> Lịch
+                      </button>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={() => openTopicReview(row.topic.id)}
+                      >
+                        Ôn
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
         </>
+      )}
+      {scheduleTopic && (
+        <TopicSrsScheduleModal
+          topic={scheduleTopic}
+          onClose={() => setScheduleTopic(null)}
+        />
       )}
     </section>
   );

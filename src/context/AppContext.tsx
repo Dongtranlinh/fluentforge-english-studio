@@ -12,16 +12,19 @@ import {
   PracticeMainTab,
   PracticeMode,
   PracticeSubTab,
+  ReadingPassage,
   ReviewSubMode,
   SrsQuality,
   ThinkingSession,
   ThinkingSourceType,
   Topic,
+  TopicSrsSchedule,
   TranslationParagraphItem,
   UserSettings,
   VocabCard,
 } from '../types';
-import { calculateNextReview } from '../lib/srs';
+import { calculateNextReview, rescheduleTopicCards } from '../lib/srs';
+import { buildAutoOptimizedState, computeTopicDateAssignment } from '../lib/srsPlanner';
 import { getBangkokDateString } from '../lib/time';
 import { getSupabaseClient, getSupabaseConfig } from '../lib/supabase';
 import {
@@ -61,12 +64,15 @@ interface AppContextValue {
   setFlashcardMode: (mode: 'today' | 'topic') => void;
   reviewSubMode: ReviewSubMode;
   setReviewSubMode: (mode: ReviewSubMode) => void;
+  reviewFocusActive: boolean;
+  setReviewFocusActive: (active: boolean) => void;
   practiceMainTab: PracticeMainTab;
   setPracticeMainTab: (tab: PracticeMainTab) => void;
   practiceSubTab: PracticeSubTab;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   startTodaySession: () => void;
   openTopicReview: (topicId: string) => void;
+  openReviewSchedule: () => void;
   openPracticeSkill: (subTab: PracticeSubTab | 'thinking' | 'translation', topicId?: string) => void;
   user: User | null;
   isSupabaseConfigured: boolean;
@@ -82,19 +88,74 @@ interface AppContextValue {
     courseId?: string;
     color?: string;
     category?: Topic['category'];
+    srsSchedule?: TopicSrsSchedule;
   }) => Topic;
+  updateTopic: (
+    topicId: string,
+    patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color'>>
+  ) => void;
+  updateTopicSrsSchedule: (
+    topicId: string,
+    schedule: TopicSrsSchedule,
+    rescheduleMode?: 'none' | 'overdue-and-new' | 'all-pending'
+  ) => void;
+  scheduleTopicForDate: (
+    topicId: string,
+    targetDate: string,
+    options?: { sourceDate?: string; mode?: 'add-or-pull' | 'move' | 'remove' }
+  ) => void;
+  autoOptimizeSrsSchedule: (courseId?: string) => void;
   deleteTopic: (topicId: string) => void;
   addCard: (input: {
     topicId: string;
     word: string;
     phonetic?: string;
     partOfSpeech?: PartOfSpeech;
-    meaning: string;
+    definitionEn?: string;
+    meaning?: string;
     example?: string;
     exampleTranslation?: string;
     collocations?: string[];
+    synonyms?: string[];
     notes?: string;
   }) => VocabCard;
+  addCardsBulk: (
+    topicId: string,
+    items: Array<{
+      word: string;
+      phonetic?: string;
+      partOfSpeech?: PartOfSpeech;
+      definitionEn?: string;
+      meaning?: string;
+      example?: string;
+      exampleTranslation?: string;
+      collocations?: string[];
+      synonyms?: string[];
+      notes?: string;
+    }>
+  ) => VocabCard[];
+  updateCard: (
+    cardId: string,
+    patch: Partial<
+      Pick<
+        VocabCard,
+        | 'topicId'
+        | 'word'
+        | 'phonetic'
+        | 'partOfSpeech'
+        | 'definitionEn'
+        | 'meaning'
+        | 'example'
+        | 'exampleTranslation'
+        | 'collocations'
+        | 'synonyms'
+        | 'notes'
+      >
+    >
+  ) => void;
+  moveCardsToTopic: (cardIds: string[], targetTopicId: string) => void;
+  deleteCardsBulk: (cardIds: string[]) => void;
+  resetCardSrs: (cardId: string) => void;
   deleteCard: (cardId: string) => void;
   reviewCard: (cardId: string, quality: SrsQuality, durationSec?: number) => void;
   logPractice: (
@@ -119,6 +180,7 @@ interface AppContextValue {
     templateText: string;
   }) => CustomClozeItem;
   deleteCustomClozeItem: (id: string) => void;
+  addReadingPassage: (input: Omit<ReadingPassage, 'id'>) => ReadingPassage;
   addCustomTranslationParagraph: (input: {
     topicName: string;
     level: 'A2' | 'B1' | 'B2' | 'C1';
@@ -159,6 +221,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
   const [flashcardMode, setFlashcardMode] = useState<'today' | 'topic'>('today');
   const [reviewSubMode, setReviewSubMode] = useState<ReviewSubMode>('flashcard');
+  const [reviewFocusActive, setReviewFocusActive] = useState<boolean>(false);
   const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('translation');
   const [practiceSubTab, setPracticeSubTab] = useState<PracticeSubTab>('learn');
   const [user, setUser] = useState<User | null>(null);
@@ -190,6 +253,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     saveLocalState(state);
   }, [state]);
+
+  // Keep selectedTopicId & selectedCourseId valid if topics/courses were deleted
+  useEffect(() => {
+    if (selectedCourseId !== 'all' && !state.courses.some((c) => c.id === selectedCourseId)) {
+      setSelectedCourseId('all');
+    }
+    if (selectedTopicId !== 'all' && !state.topics.some((t) => t.id === selectedTopicId)) {
+      setSelectedTopicId('all');
+    }
+  }, [state.courses, state.topics, selectedCourseId, selectedTopicId]);
 
   // Monitor Supabase auth state
   useEffect(() => {
@@ -401,6 +474,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       courseId?: string;
       color?: string;
       category?: Topic['category'];
+      srsSchedule?: TopicSrsSchedule;
     }) => {
       const defaultCourseId =
         input.courseId ??
@@ -412,6 +486,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         description: input.description.trim(),
         category: input.category ?? 'custom',
         color: input.color ?? TOPIC_PALETTE[state.topics.length % TOPIC_PALETTE.length],
+        srsSchedule: input.srsSchedule,
         createdAt: new Date().toISOString(),
       };
       setState((prev) => ({
@@ -424,13 +499,135 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [selectedCourseId, state.courses, state.topics.length]
   );
 
+  const updateTopic = useCallback(
+    (
+      topicId: string,
+      patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color'>>
+    ) => {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        topics: prev.topics.map((t) => (t.id === topicId ? { ...t, ...patch } : t)),
+        practiceLogs: patch.courseId
+          ? prev.practiceLogs.map((l) =>
+              l.topicId === topicId ? { ...l, courseId: patch.courseId } : l
+            )
+          : prev.practiceLogs,
+        updatedAt: now,
+      }));
+    },
+    []
+  );
+
+  const updateTopicSrsSchedule = useCallback(
+    (
+      topicId: string,
+      schedule: TopicSrsSchedule,
+      rescheduleMode: 'none' | 'overdue-and-new' | 'all-pending' = 'none'
+    ) => {
+      const now = new Date().toISOString();
+      const updatedSchedule: TopicSrsSchedule = {
+        ...schedule,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        topics: prev.topics.map((t) =>
+          t.id === topicId ? { ...t, srsSchedule: updatedSchedule } : t
+        ),
+        cards:
+          rescheduleMode === 'none'
+            ? prev.cards
+            : rescheduleTopicCards(prev.cards, topicId, updatedSchedule, rescheduleMode),
+        updatedAt: now,
+      }));
+    },
+    []
+  );
+
+  const scheduleTopicForDate = useCallback(
+    (
+      topicId: string,
+      targetDate: string,
+      options?: { sourceDate?: string; mode?: 'add-or-pull' | 'move' | 'remove' }
+    ) => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const targetTopic = prev.topics.find((t) => t.id === topicId);
+        if (!targetTopic) return prev;
+        const { nextSchedule, nextCards } = computeTopicDateAssignment(
+          prev.cards,
+          targetTopic,
+          {
+            targetDate,
+            sourceDate: options?.sourceDate,
+            mode: options?.mode ?? 'add-or-pull',
+          },
+          prev.settings.dailyNewLimit
+        );
+        return {
+          ...prev,
+          topics: prev.topics.map((t) =>
+            t.id === topicId ? { ...t, srsSchedule: nextSchedule } : t
+          ),
+          cards: nextCards,
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
+
+  const autoOptimizeSrsSchedule = useCallback((courseId = 'all') => {
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const scopedTopicIds = new Set(
+        (courseId === 'all'
+          ? prev.topics
+          : prev.topics.filter((t) => t.courseId === courseId)
+        ).map((t) => t.id)
+      );
+      const targetTopics = prev.topics.filter((t) => scopedTopicIds.has(t.id));
+      const { nextTopics, nextCards } = buildAutoOptimizedState(
+        targetTopics,
+        prev.cards,
+        prev.settings.dailyNewLimit
+      );
+      const nextMap = new Map(nextTopics.map((t) => [t.id, t]));
+      return {
+        ...prev,
+        topics: prev.topics.map((t) => nextMap.get(t.id) ?? t),
+        cards: nextCards,
+        updatedAt: now,
+      };
+    });
+  }, []);
+
   const deleteTopic = useCallback((topicId: string) => {
-    setState((prev) => ({
-      ...prev,
-      topics: prev.topics.filter((t) => t.id !== topicId),
-      cards: prev.cards.filter((c) => c.topicId !== topicId),
-      updatedAt: new Date().toISOString(),
-    }));
+    setState((prev) => {
+      const removedCardIds = new Set(
+        prev.cards.filter((c) => c.topicId === topicId).map((c) => c.id)
+      );
+      return {
+        ...prev,
+        topics: prev.topics.filter((t) => t.id !== topicId),
+        cards: prev.cards.filter((c) => c.topicId !== topicId),
+        practiceLogs: prev.practiceLogs.filter(
+          (l) =>
+            l.topicId !== topicId &&
+            (!l.cardId || !removedCardIds.has(l.cardId)) &&
+            l.mistake?.topicId !== topicId
+        ),
+        conversations: prev.conversations.filter((c) => c.topicId !== topicId),
+        grammarLessons: prev.grammarLessons.filter((g) => g.topicId !== topicId),
+        readingPassages: prev.readingPassages.filter((r) => r.topicId !== topicId),
+        ieltsDialogues: prev.ieltsDialogues.filter((d) => d.topicId !== topicId),
+        customClozeItems: prev.customClozeItems.filter((c) => c.topicId !== topicId),
+        dictationItems: prev.dictationItems.filter((d) => d.topicId !== topicId),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    setSelectedTopicId((cur) => (cur === topicId ? 'all' : cur));
   }, []);
 
   const addCard = useCallback(
@@ -439,10 +636,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       word: string;
       phonetic?: string;
       partOfSpeech?: PartOfSpeech;
-      meaning: string;
+      definitionEn?: string;
+      meaning?: string;
       example?: string;
       exampleTranslation?: string;
       collocations?: string[];
+      synonyms?: string[];
       notes?: string;
     }) => {
       const now = new Date().toISOString();
@@ -451,11 +650,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         topicId: input.topicId,
         word: input.word.trim(),
         phonetic: input.phonetic?.trim() || '',
-        partOfSpeech: input.partOfSpeech ?? 'noun',
-        meaning: input.meaning.trim(),
+        partOfSpeech: input.partOfSpeech ?? '',
+        definitionEn: input.definitionEn?.trim() || '',
+        meaning: input.meaning?.trim() || '',
         example: input.example?.trim() || '',
         exampleTranslation: input.exampleTranslation?.trim() || '',
-        collocations: input.collocations ?? [],
+        collocations: (input.collocations ?? []).map((s) => s.trim()).filter(Boolean),
+        synonyms: (input.synonyms ?? []).map((s) => s.trim()).filter(Boolean),
         notes: input.notes?.trim() || '',
         easeFactor: 2.5,
         interval: 0,
@@ -475,10 +676,166 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
+  const addCardsBulk = useCallback(
+    (
+      topicId: string,
+      items: Array<{
+        word: string;
+        phonetic?: string;
+        partOfSpeech?: PartOfSpeech;
+        definitionEn?: string;
+        meaning?: string;
+        example?: string;
+        exampleTranslation?: string;
+        collocations?: string[];
+        synonyms?: string[];
+        notes?: string;
+      }>
+    ) => {
+      const now = new Date().toISOString();
+      const stamp = Date.now().toString(36);
+      const created: VocabCard[] = items
+        .filter((it) => it.word.trim().length > 0)
+        .map((input, idx) => ({
+          id: `card-${stamp}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          topicId,
+          word: input.word.trim(),
+          phonetic: input.phonetic?.trim() || '',
+          partOfSpeech: input.partOfSpeech ?? '',
+          definitionEn: input.definitionEn?.trim() || '',
+          meaning: input.meaning?.trim() || '',
+          example: input.example?.trim() || '',
+          exampleTranslation: input.exampleTranslation?.trim() || '',
+          collocations: (input.collocations ?? []).map((s) => s.trim()).filter(Boolean),
+          synonyms: (input.synonyms ?? []).map((s) => s.trim()).filter(Boolean),
+          notes: input.notes?.trim() || '',
+          easeFactor: 2.5,
+          interval: 0,
+          repetitions: 0,
+          nextReviewAt: now,
+          totalReviews: 0,
+          correctCount: 0,
+          createdAt: now,
+        }));
+
+      if (created.length === 0) return [];
+
+      setState((prev) => ({
+        ...prev,
+        cards: [...created, ...prev.cards],
+        updatedAt: now,
+      }));
+      return created;
+    },
+    []
+  );
+
+  const updateCard = useCallback(
+    (
+      cardId: string,
+      patch: Partial<
+        Pick<
+          VocabCard,
+          | 'topicId'
+          | 'word'
+          | 'phonetic'
+          | 'partOfSpeech'
+          | 'definitionEn'
+          | 'meaning'
+          | 'example'
+          | 'exampleTranslation'
+          | 'collocations'
+          | 'synonyms'
+          | 'notes'
+        >
+      >
+    ) => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const nextCourseId = patch.topicId
+          ? prev.topics.find((t) => t.id === patch.topicId)?.courseId
+          : undefined;
+        return {
+          ...prev,
+          cards: prev.cards.map((c) => (c.id === cardId ? { ...c, ...patch } : c)),
+          practiceLogs: patch.topicId
+            ? prev.practiceLogs.map((l) =>
+                l.cardId === cardId
+                  ? {
+                      ...l,
+                      topicId: patch.topicId,
+                      courseId: nextCourseId ?? l.courseId,
+                      mistake: l.mistake
+                        ? { ...l.mistake, topicId: patch.topicId }
+                        : undefined,
+                    }
+                  : l
+              )
+            : prev.practiceLogs,
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
+
+  const moveCardsToTopic = useCallback((cardIds: string[], targetTopicId: string) => {
+    const idSet = new Set(cardIds);
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const nextCourseId = prev.topics.find((t) => t.id === targetTopicId)?.courseId;
+      return {
+        ...prev,
+        cards: prev.cards.map((c) => (idSet.has(c.id) ? { ...c, topicId: targetTopicId } : c)),
+        practiceLogs: prev.practiceLogs.map((l) =>
+          l.cardId && idSet.has(l.cardId)
+            ? {
+                ...l,
+                topicId: targetTopicId,
+                courseId: nextCourseId ?? l.courseId,
+                mistake: l.mistake ? { ...l.mistake, topicId: targetTopicId } : undefined,
+              }
+            : l
+        ),
+        updatedAt: now,
+      };
+    });
+  }, []);
+
+  const deleteCardsBulk = useCallback((cardIds: string[]) => {
+    const idSet = new Set(cardIds);
+    setState((prev) => ({
+      ...prev,
+      cards: prev.cards.filter((c) => !idSet.has(c.id)),
+      practiceLogs: prev.practiceLogs.filter((l) => !l.cardId || !idSet.has(l.cardId)),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const resetCardSrs = useCallback((cardId: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) =>
+        c.id === cardId
+          ? {
+              ...c,
+              easeFactor: 2.5,
+              interval: 0,
+              repetitions: 0,
+              nextReviewAt: now,
+            }
+          : c
+      ),
+      updatedAt: now,
+    }));
+  }, []);
+
   const deleteCard = useCallback((cardId: string) => {
     setState((prev) => ({
       ...prev,
       cards: prev.cards.filter((c) => c.id !== cardId),
+      practiceLogs: prev.practiceLogs.filter((l) => l.cardId !== cardId),
       updatedAt: new Date().toISOString(),
     }));
   }, []);
@@ -489,8 +846,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => {
       const target = prev.cards.find((c) => c.id === cardId);
       if (!target) return prev;
-      const updated = calculateNextReview(target, quality);
       const topic = prev.topics.find((t) => t.id === target.topicId);
+      const updated = calculateNextReview(target, quality, topic?.srsSchedule);
       const isCorrect = quality >= 3;
       const log: PracticeLog = {
         id: makeId('log'),
@@ -673,6 +1030,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const addReadingPassage = useCallback((input: Omit<ReadingPassage, 'id'>) => {
+    const now = new Date().toISOString();
+    const passage: ReadingPassage = {
+      ...input,
+      id: makeId('read-ai'),
+    };
+    setState((prev) => ({
+      ...prev,
+      readingPassages: [passage, ...prev.readingPassages],
+      updatedAt: now,
+    }));
+    return passage;
+  }, []);
+
   const addCustomTranslationParagraph = useCallback(
     (input: {
       topicName: string;
@@ -785,6 +1156,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const startTodaySession = useCallback(() => {
     setFlashcardMode('today');
     setReviewSubMode('flashcard');
+    setReviewFocusActive(true);
     setSelectedTopicId('all');
     setActiveTab('flashcards');
   }, []);
@@ -792,7 +1164,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const openTopicReview = useCallback((topicId: string) => {
     setFlashcardMode('topic');
     setReviewSubMode('flashcard');
+    setReviewFocusActive(true);
     setSelectedTopicId(topicId);
+    setActiveTab('flashcards');
+  }, []);
+
+  const openReviewSchedule = useCallback(() => {
+    setReviewSubMode('schedule');
+    setReviewFocusActive(false);
     setActiveTab('flashcards');
   }, []);
 
@@ -817,6 +1196,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setFlashcardMode('topic');
       setReviewSubMode(modeMap[target]);
+      setReviewFocusActive(true);
       setActiveTab('flashcards');
     },
     []
@@ -842,12 +1222,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFlashcardMode,
     reviewSubMode,
     setReviewSubMode,
+    reviewFocusActive,
+    setReviewFocusActive,
     practiceMainTab,
     setPracticeMainTab,
     practiceSubTab,
     setPracticeSubTab,
     startTodaySession,
     openTopicReview,
+    openReviewSchedule,
     openPracticeSkill,
     user,
     isSupabaseConfigured: supabaseConfig.isConfigured,
@@ -858,8 +1241,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncNow,
     addCourse,
     addTopic,
+    updateTopic,
+    updateTopicSrsSchedule,
+    scheduleTopicForDate,
+    autoOptimizeSrsSchedule,
     deleteTopic,
     addCard,
+    addCardsBulk,
+    updateCard,
+    moveCardsToTopic,
+    deleteCardsBulk,
+    resetCardSrs,
     deleteCard,
     reviewCard,
     logPractice,
@@ -868,6 +1260,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteThinkingSession,
     addCustomClozeItem,
     deleteCustomClozeItem,
+    addReadingPassage,
     addCustomTranslationParagraph,
     deleteCustomTranslationParagraph,
     markTranslationCompleted,

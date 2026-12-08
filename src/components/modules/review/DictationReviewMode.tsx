@@ -1,16 +1,30 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Eye, Headphones, Layers, Volume2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  Headphones,
+  HelpCircle,
+  Keyboard,
+  Layers,
+  Square,
+  Volume2,
+} from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
-import { compareEnglishAttempt, speakText } from '../../../lib/speech';
+import { getCardPrimaryMeaning } from '../../../lib/srs';
+import { compareEnglishAttempt, speakText, stopSpeaking } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
 
 interface DictationReviewModeProps {
   cards: VocabCard[];
+  scopeKey?: string;
+  isTodayMode?: boolean;
   onOpenFlashcardForCard: (topicId: string) => void;
 }
 
 export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
   cards,
+  isTodayMode = false,
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
@@ -19,9 +33,11 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
   const [userInput, setUserInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
+  const [showFirstLetterHint, setShowFirstLetterHint] = useState(false);
   const [startedAt, setStartedAt] = useState(() => Date.now());
 
-  const card = cards[cursor % Math.max(cards.length, 1)] ?? null;
+  const [lockedCards] = useState<VocabCard[]>(() => cards);
+  const card = lockedCards[cursor % Math.max(lockedCards.length, 1)] ?? null;
   const targetSentence = card ? card.example.trim() || card.word : '';
 
   const comparison = useMemo(() => {
@@ -29,17 +45,20 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
     return compareEnglishAttempt(targetSentence, userInput);
   }, [submitted, targetSentence, userInput]);
 
-  if (!card) {
-    return (
-      <div className="card empty-box">
-        <p className="muted-text">Chưa có thẻ nào trong bộ đang ôn để luyện Nghe Chép.</p>
-      </div>
-    );
-  }
+  const firstLetterHint = useMemo(() => {
+    if (!targetSentence) return '';
+    return targetSentence
+      .split(/\s+/)
+      .map((w) => {
+        const clean = w.replace(/[^a-zA-Z0-9']/g, '');
+        if (clean.length <= 1) return w;
+        return `${w[0]}${'_'.repeat(Math.min(clean.length - 1, 6))}`;
+      })
+      .join(' ');
+  }, [targetSentence]);
 
-  const handleCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userInput.trim()) return;
+  const gradeCurrent = useCallback(() => {
+    if (!card || submitted || !userInput.trim()) return;
     setSubmitted(true);
     const res = compareEnglishAttempt(targetSentence, userInput);
     const elapsedSec = Math.max(3, Math.round((Date.now() - startedAt) / 1000));
@@ -62,14 +81,95 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
             }
           : undefined,
     });
-  };
+  }, [card, submitted, userInput, targetSentence, startedAt, reviewCard, logPractice]);
 
-  const handleNext = () => {
-    setCursor((c) => (c + 1) % cards.length);
+  const handleNext = useCallback(() => {
+    if (lockedCards.length === 0) return;
+    stopSpeaking();
+    setCursor((c) => (c + 1) % lockedCards.length);
     setUserInput('');
     setSubmitted(false);
     setShowAnswer(false);
+    setShowFirstLetterHint(false);
     setStartedAt(Date.now());
+  }, [lockedCards.length]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!card || !targetSentence) return;
+
+      // Ctrl+Space or Alt+P -> Play audio
+      if ((e.ctrlKey && e.code === 'Space') || (e.altKey && e.key.toLowerCase() === 'p')) {
+        e.preventDefault();
+        speakText(targetSentence, { lang: state.settings.ttsLang, rate: speed });
+        return;
+      }
+
+      // Alt+S -> Stop audio
+      if (e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        stopSpeaking();
+        return;
+      }
+
+      // Ctrl+Enter -> Check attempt
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        gradeCurrent();
+        return;
+      }
+
+      // Alt+ArrowRight -> Next sentence
+      if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNext();
+        return;
+      }
+
+      // Alt+H -> Toggle answer
+      if (e.altKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setShowAnswer((s) => !s);
+        return;
+      }
+
+      // Alt+G -> Toggle letter hint
+      if (e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setShowFirstLetterHint((s) => !s);
+        return;
+      }
+
+      // Alt+1 / Alt+2 / Alt+3 -> Speed presets
+      if (e.altKey && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        e.preventDefault();
+        const rates = [0.7, 0.85, 1.0];
+        setSpeed(rates[Number(e.key) - 1]);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      stopSpeaking();
+    };
+  }, [card, targetSentence, state.settings.ttsLang, speed, gradeCurrent, handleNext]);
+
+  if (!card) {
+    return (
+      <div className="card empty-box">
+        <p className="muted-text">
+          {isTodayMode
+            ? 'Không còn thẻ nào trong Phiên hôm nay để luyện Nghe Chép.'
+            : 'Chưa có thẻ nào trong bộ đang ôn để luyện Nghe Chép.'}
+        </p>
+      </div>
+    );
+  }
+
+  const handleCheck = (e: React.FormEvent) => {
+    e.preventDefault();
+    gradeCurrent();
   };
 
   return (
@@ -83,9 +183,10 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
         </div>
         <div className="toolbar-group">
           <span className="pill">
-            {(cursor % cards.length) + 1} / {cards.length}
+            {(cursor % lockedCards.length) + 1} / {lockedCards.length}
           </span>
           <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => onOpenFlashcardForCard(card.topicId)}
           >
@@ -96,24 +197,74 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
 
       <div className="dictation-player">
         <button
+          type="button"
           className="btn btn-primary"
           onClick={() => speakText(targetSentence, { lang: state.settings.ttsLang, rate: speed })}
+          title="Phím tắt: Alt+P hoặc Ctrl+Space"
         >
-          <Headphones size={17} /> Phát audio
+          <Headphones size={17} /> Phát audio (Alt+P)
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => speakText(targetSentence, { lang: state.settings.ttsLang, rate: 0.7 })}
+          title="Nghe chậm 0.7x"
+        >
+          <Volume2 size={14} /> Nghe chậm (0.7x)
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={stopSpeaking}
+          title="Dừng phát (Alt+S)"
+        >
+          <Square size={14} /> Dừng
         </button>
 
         <div className="segmented">
           {[0.7, 0.85, 1.0].map((r) => (
-            <button key={r} className={speed === r ? 'active' : ''} onClick={() => setSpeed(r)}>
+            <button
+              key={r}
+              type="button"
+              className={speed === r ? 'active' : ''}
+              onClick={() => setSpeed(r)}
+            >
               {r}x
             </button>
           ))}
         </div>
 
-        <button className="btn btn-ghost btn-sm" onClick={() => setShowAnswer((s) => !s)}>
-          <Eye size={15} /> {showAnswer ? 'Ẩn đáp án' : 'Xem đáp án'}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setShowFirstLetterHint((s) => !s)}
+          title="Phím tắt: Alt+G"
+        >
+          <HelpCircle size={15} /> {showFirstLetterHint ? 'Ẩn gợi ý' : 'Gợi ý chữ cái (Alt+G)'}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setShowAnswer((s) => !s)}
+          title="Phím tắt: Alt+H"
+        >
+          <Eye size={15} /> {showAnswer ? 'Ẩn đáp án' : 'Xem đáp án (Alt+H)'}
         </button>
       </div>
+
+      {showFirstLetterHint && (
+        <div className="context-banner">
+          <div className="small-text">
+            <strong>Gợi ý khung từ:</strong> <code>{firstLetterHint}</code>
+          </div>
+          <div className="small-text muted-text">
+            Nghĩa từ trọng tâm: {getCardPrimaryMeaning(card)}
+          </div>
+        </div>
+      )}
 
       {showAnswer && (
         <div className="context-banner">
@@ -121,7 +272,7 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
             <strong>Câu chuẩn:</strong> {targetSentence}
           </div>
           <div className="small-text muted-text">
-            Từ trọng tâm: <strong>{card.word}</strong> ({card.meaning})
+            Từ trọng tâm: <strong>{card.word}</strong> ({getCardPrimaryMeaning(card)})
           </div>
         </div>
       )}
@@ -129,17 +280,24 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
       <form onSubmit={handleCheck} className="stack-sm">
         <textarea
           rows={3}
-          placeholder="Gõ lại chính xác nội dung tiếng Anh bạn nghe được..."
+          placeholder="Gõ lại chính xác nội dung tiếng Anh bạn nghe được... (Ctrl+Enter để chấm)"
           value={userInput}
+          disabled={submitted}
           onChange={(e) => setUserInput(e.target.value)}
         />
         <div className="toolbar-row">
-          <button type="submit" className="btn btn-primary">
-            <CheckCircle2 size={16} /> Chấm bài chép
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={handleNext}>
-            Câu tiếp <ArrowRight size={15} />
-          </button>
+          <div className="toolbar-group">
+            <button type="submit" className="btn btn-primary" disabled={submitted}>
+              <CheckCircle2 size={16} /> Chấm bài chép (Ctrl+Enter)
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={handleNext}>
+              Câu tiếp (Alt+→) <ArrowRight size={15} />
+            </button>
+          </div>
+          <span className="small-text muted-text">
+            <Keyboard size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Phím tắt:
+            Alt+P (Phát) • Alt+S (Dừng) • Alt+G (Gợi ý) • Alt+H (Đáp án) • Alt+1/2/3 (Tốc độ)
+          </span>
         </div>
       </form>
 
@@ -148,6 +306,7 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
           <div className="comparison-header">
             <strong>Độ chính xác: {comparison.accuracy}%</strong>
             <button
+              type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => speakText(targetSentence, { lang: state.settings.ttsLang, rate: 0.85 })}
             >
@@ -162,7 +321,7 @@ export const DictationReviewMode: React.FC<DictationReviewModeProps> = ({
             ))}
           </div>
           <div className="small-text muted-text" style={{ marginTop: 8 }}>
-            Đáp án: <strong>{targetSentence}</strong> — ({card.word}: {card.meaning})
+            Đáp án: <strong>{targetSentence}</strong> — ({card.word}: {getCardPrimaryMeaning(card)})
           </div>
         </div>
       )}

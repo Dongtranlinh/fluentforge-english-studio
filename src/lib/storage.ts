@@ -16,33 +16,90 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
   const topics = (Array.isArray(candidate.topics) ? candidate.topics : seed.topics).map((t) => ({
     ...t,
     courseId: t.courseId || fallbackCourseId,
+    srsSchedule: t.srsSchedule
+      ? {
+          ...t.srsSchedule,
+          studyDays:
+            Array.isArray(t.srsSchedule.studyDays) && t.srsSchedule.studyDays.length > 0
+              ? t.srsSchedule.studyDays
+              : [0, 1, 2, 3, 4, 5, 6],
+          pinnedDates: Array.isArray(t.srsSchedule.pinnedDates)
+            ? t.srsSchedule.pinnedDates.filter((d): d is string => typeof d === 'string')
+            : undefined,
+          skippedDates: Array.isArray(t.srsSchedule.skippedDates)
+            ? t.srsSchedule.skippedDates.filter((d): d is string => typeof d === 'string')
+            : undefined,
+        }
+      : undefined,
   }));
 
+  const validTopicIds = new Set(topics.map((t) => t.id));
+  const cards = (Array.isArray(candidate.cards) ? candidate.cards : seed.cards)
+    .filter((c) => validTopicIds.has(c.topicId))
+    .map((c) => ({
+      ...c,
+      phonetic: c.phonetic ?? '',
+      partOfSpeech: c.partOfSpeech ?? '',
+      definitionEn: c.definitionEn ?? '',
+      meaning: c.meaning ?? '',
+      example: c.example ?? '',
+      exampleTranslation: c.exampleTranslation ?? '',
+      collocations: Array.isArray(c.collocations) ? c.collocations : [],
+      synonyms: Array.isArray(c.synonyms) ? c.synonyms : [],
+    }));
+
+  const validCardIds = new Set(cards.map((c) => c.id));
   const topicCourseMap = new Map(topics.map((t) => [t.id, t.courseId]));
   const practiceLogs = (
     Array.isArray(candidate.practiceLogs) ? candidate.practiceLogs : []
-  ).map((log) => ({
-    ...log,
-    date: log.createdAt ? getBangkokDateString(log.createdAt) : log.date,
-    courseId: log.courseId ?? (log.topicId ? topicCourseMap.get(log.topicId) : undefined),
-  }));
+  )
+    .filter((log) => {
+      if (log.topicId && !validTopicIds.has(log.topicId)) return false;
+      if (log.cardId && !validCardIds.has(log.cardId)) return false;
+      return true;
+    })
+    .map((log) => ({
+      ...log,
+      date: log.createdAt ? getBangkokDateString(log.createdAt) : log.date,
+      courseId: (log.topicId ? topicCourseMap.get(log.topicId) : undefined) ?? log.courseId,
+    }));
+
+  const filterByValidTopic = <T extends { topicId: string }>(arr: T[]): T[] =>
+    arr.filter((item) => item.topicId === 'all' || validTopicIds.has(item.topicId));
 
   return {
     ...seed,
     ...candidate,
     courses,
     topics,
-    cards: Array.isArray(candidate.cards) ? candidate.cards : seed.cards,
-    thinkingSessions: Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : [],
+    cards,
+    thinkingSessions: (Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : []).map(
+      (s) => ({
+        ...s,
+        annotations: Array.isArray(s.annotations) ? s.annotations : [],
+      })
+    ),
     practiceLogs,
-    conversations: Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations,
-    grammarLessons: Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons,
-    readingPassages: Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages,
-    ieltsDialogues: Array.isArray(candidate.ieltsDialogues) ? candidate.ieltsDialogues : seed.ieltsDialogues,
-    customClozeItems: Array.isArray(candidate.customClozeItems)
-      ? candidate.customClozeItems
-      : seed.customClozeItems,
-    dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
+    conversations: filterByValidTopic(
+      Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations
+    ),
+    grammarLessons: filterByValidTopic(
+      Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons
+    ),
+    readingPassages: filterByValidTopic(
+      Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages
+    ),
+    ieltsDialogues: filterByValidTopic(
+      Array.isArray(candidate.ieltsDialogues) ? candidate.ieltsDialogues : seed.ieltsDialogues
+    ),
+    customClozeItems: filterByValidTopic(
+      Array.isArray(candidate.customClozeItems)
+        ? candidate.customClozeItems
+        : seed.customClozeItems
+    ),
+    dictationItems: filterByValidTopic(
+      Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems
+    ),
     translationSentences: Array.isArray(candidate.translationSentences)
       ? candidate.translationSentences
       : seed.translationSentences,
@@ -235,10 +292,12 @@ export async function pushStateToSupabase(
             word: c.word,
             phonetic: c.phonetic,
             part_of_speech: c.partOfSpeech,
+            definition_en: c.definitionEn ?? '',
             meaning: c.meaning,
             example: c.example,
             example_translation: c.exampleTranslation,
             collocations: c.collocations,
+            synonyms: c.synonyms ?? [],
             ease_factor: c.easeFactor,
             interval_days: c.interval,
             repetitions: c.repetitions,
@@ -251,7 +310,35 @@ export async function pushStateToSupabase(
         )
       : { error: null };
   if (cardsUpsertErr) {
-    throw toSupabaseError(cardsUpsertErr);
+    // Graceful fallback if user hasn't run updated schema.sql yet (user_workspaces.state_json still has full data)
+    const msg = cardsUpsertErr.message || '';
+    if (msg.includes('definition_en') || msg.includes('synonyms') || cardsUpsertErr.code === 'PGRST204') {
+      const { error: legacyErr } = await client.from('vocab_cards').upsert(
+        state.cards.map((c) => ({
+          id: c.id,
+          user_id: userId,
+          topic_id: c.topicId,
+          word: c.word,
+          phonetic: c.phonetic,
+          part_of_speech: c.partOfSpeech,
+          meaning: c.meaning,
+          example: c.example,
+          example_translation: c.exampleTranslation,
+          collocations: c.collocations,
+          ease_factor: c.easeFactor,
+          interval_days: c.interval,
+          repetitions: c.repetitions,
+          next_review_at: c.nextReviewAt,
+          total_reviews: c.totalReviews,
+          correct_count: c.correctCount,
+          created_at: c.createdAt,
+        })),
+        { onConflict: 'id' }
+      );
+      if (legacyErr) throw toSupabaseError(legacyErr);
+    } else {
+      throw toSupabaseError(cardsUpsertErr);
+    }
   }
 
   const { data: remoteCards } = await client.from('vocab_cards').select('id').eq('user_id', userId);

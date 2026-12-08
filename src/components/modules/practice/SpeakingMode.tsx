@@ -1,18 +1,31 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Play, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { getCardPrimaryMeaning } from '../../../lib/srs';
 import {
   compareEnglishAttempt,
   isSpeechRecognitionSupported,
   speakText,
   startSpeechRecognition,
 } from '../../../lib/speech';
+import { VocabCard } from '../../../types';
 
-export const SpeakingMode: React.FC<{ topicId: string }> = ({ topicId }) => {
+interface SpeakingModeProps {
+  topicId: string;
+  cardsOverride?: VocabCard[];
+  isTodayMode?: boolean;
+}
+
+export const SpeakingMode: React.FC<SpeakingModeProps> = ({
+  topicId,
+  cardsOverride,
+  isTodayMode = false,
+}) => {
   const { state, logPractice } = useApp();
+  const [lockedOverride] = useState<VocabCard[] | undefined>(() => cardsOverride);
   const cards = useMemo(
-    () => state.cards.filter((c) => topicId === 'all' || c.topicId === topicId),
-    [state.cards, topicId]
+    () => lockedOverride ?? state.cards.filter((c) => topicId === 'all' || c.topicId === topicId),
+    [lockedOverride, state.cards, topicId]
   );
 
   const [index, setIndex] = useState(0);
@@ -41,7 +54,11 @@ export const SpeakingMode: React.FC<{ topicId: string }> = ({ topicId }) => {
   if (!card) {
     return (
       <div className="card empty-box">
-        <p className="muted-text">Chủ đề này chưa có từ vựng để luyện Speaking.</p>
+        <p className="muted-text">
+          {isTodayMode
+            ? 'Không còn từ vựng nào trong Phiên hôm nay để luyện Speaking.'
+            : 'Chủ đề này chưa có từ vựng để luyện Speaking.'}
+        </p>
       </div>
     );
   }
@@ -162,7 +179,7 @@ export const SpeakingMode: React.FC<{ topicId: string }> = ({ topicId }) => {
 
       <div className="speaking-target-card">
         <div className="small-text muted-text">
-          Từ trọng tâm: <strong>{card.word}</strong> {card.phonetic} — {card.meaning}
+          Từ trọng tâm: <strong>{card.word}</strong> {card.phonetic} — {getCardPrimaryMeaning(card)}
         </div>
         <div className="speaking-phrase">{targetText}</div>
         <div className="toolbar-row">

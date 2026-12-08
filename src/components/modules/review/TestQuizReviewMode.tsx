@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Layers, RotateCcw, Trophy, Volume2, XCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { getCardPrimaryMeaning } from '../../../lib/srs';
 import { speakText } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
 import { GameMode } from '../practice/GameMode';
@@ -8,12 +9,16 @@ import { GameMode } from '../practice/GameMode';
 interface TestQuizReviewModeProps {
   cards: VocabCard[];
   allPoolCards: VocabCard[];
+  scopeKey?: string;
+  isTodayMode?: boolean;
   onOpenFlashcardForCard: (topicId: string) => void;
 }
 
 export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
   cards,
   allPoolCards,
+  scopeKey,
+  isTodayMode = false,
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
@@ -22,23 +27,40 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [retakeSeed, setRetakeSeed] = useState(0);
+
+  // Snapshot deck & distractor pool on mount so calling reviewCard on submit
+  // never mutates or swaps the test questions while viewing results.
+  const [lockedDeck] = useState<VocabCard[]>(() => cards);
+  const [lockedDistractorPool] = useState<VocabCard[]>(() =>
+    allPoolCards.length >= 4 ? allPoolCards : state.cards
+  );
 
   const quizItems = useMemo(() => {
-    const source = cards.slice(0, questionLimit);
-    const distractorPool = allPoolCards.length >= 4 ? allPoolCards : state.cards;
+    const source = lockedDeck.slice(0, questionLimit);
 
     return source.map((card, idx) => {
-      const others = distractorPool.filter((o) => o.id !== card.id).slice(0, 3);
-      const options = [card, ...others].sort((a, b) => a.meaning.localeCompare(b.meaning));
+      const othersPool = lockedDistractorPool.filter((o) => o.id !== card.id);
+      const others: VocabCard[] = [];
+      for (let k = 0; k < Math.min(3, othersPool.length); k += 1) {
+        others.push(othersPool[(idx * 3 + retakeSeed + k) % othersPool.length]);
+      }
+      const options = [card, ...others].sort((a, b) =>
+        getCardPrimaryMeaning(a).localeCompare(getCardPrimaryMeaning(b))
+      );
       const kind: 'meaning' | 'listen' = idx % 3 === 2 ? 'listen' : 'meaning';
       return { card, options, kind };
     });
-  }, [cards, allPoolCards, state.cards, questionLimit]);
+  }, [lockedDeck, lockedDistractorPool, questionLimit, retakeSeed]);
 
-  if (cards.length < 2) {
+  if (lockedDeck.length < 2) {
     return (
       <div className="card empty-box">
-        <p className="muted-text">Cần ít nhất 2 thẻ trong bộ đang ôn để tạo bài Test trắc nghiệm.</p>
+        <p className="muted-text">
+          {isTodayMode
+            ? 'Phiên hôm nay cần ít nhất 2 thẻ để tạo bài Test trắc nghiệm.'
+            : 'Cần ít nhất 2 thẻ trong bộ đang ôn để tạo bài Test trắc nghiệm.'}
+        </p>
       </div>
     );
   }
@@ -63,8 +85,8 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
           isCorrect: false,
           durationSec: perCardSec,
           mistake: {
-            target: `${item.card.word} (${item.card.meaning})`,
-            attempt: chosenCard?.meaning ?? '(chưa chọn)',
+            target: `${item.card.word} (${getCardPrimaryMeaning(item.card)})`,
+            attempt: chosenCard ? getCardPrimaryMeaning(chosenCard) : '(chưa chọn)',
             reason: 'Bài Test trắc nghiệm Ôn thẻ',
             cardId: item.card.id,
             topicId: item.card.topicId,
@@ -84,6 +106,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
     setPicks({});
     setSubmitted(false);
     setStartedAt(Date.now());
+    setRetakeSeed((s) => s + 1);
   };
 
   const correctTotal = quizItems.filter((q) => picks[q.card.id] === q.card.id).length;
@@ -105,7 +128,13 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
       </div>
 
       {testTab === 'match' ? (
-        <GameMode topicId={cards[0]?.topicId ?? 'all'} />
+        <GameMode
+          topicId={lockedDeck[0]?.topicId ?? 'all'}
+          cardsOverride={lockedDeck}
+          distractorPool={lockedDistractorPool}
+          scopeKey={scopeKey}
+          isTodayMode={isTodayMode}
+        />
       ) : (
         <div className="card stack-md">
       <div className="card-header">
@@ -117,7 +146,9 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
         </div>
 
         <div className="segmented">
-          {[5, 10, cards.length].filter((v, i, arr) => arr.indexOf(v) === i).map((n) => (
+          {[5, 10, lockedDeck.length]
+            .filter((v, i, arr) => v <= lockedDeck.length && arr.indexOf(v) === i)
+            .map((n) => (
             <button
               key={n}
               className={questionLimit === n ? 'active' : ''}
@@ -127,7 +158,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
                 setSubmitted(false);
               }}
             >
-              {n === cards.length ? `Tất cả (${cards.length})` : `${n} câu`}
+              {n === lockedDeck.length ? `Tất cả (${lockedDeck.length})` : `${n} câu`}
             </button>
           ))}
         </div>
@@ -165,7 +196,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
                   Câu {idx + 1}:{' '}
                   {item.kind === 'listen'
                     ? 'Nghe phát âm và chọn nghĩa đúng'
-                    : `Nghĩa của "${item.card.word}" (${item.card.partOfSpeech}) là gì?`}
+                    : `Nghĩa của "${item.card.word}"${item.card.partOfSpeech ? ` (${item.card.partOfSpeech})` : ''} là gì?`}
                 </strong>
                 <button
                   type="button"
@@ -200,7 +231,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
                         setPicks((prev) => ({ ...prev, [item.card.id]: opt.id }))
                       }
                     >
-                      {opt.meaning}
+                      {getCardPrimaryMeaning(opt)}
                     </button>
                   );
                 })}
@@ -210,7 +241,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
                 <div className="toolbar-row">
                   <span className="small-text error-text">
                     <XCircle size={14} style={{ verticalAlign: '-2px' }} /> Đáp án đúng:{' '}
-                    <strong>{item.card.word}</strong> — {item.card.meaning}
+                    <strong>{item.card.word}</strong> — {getCardPrimaryMeaning(item.card)}
                   </span>
                   <button
                     className="btn btn-ghost btn-sm"

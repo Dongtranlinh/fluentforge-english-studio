@@ -4,13 +4,30 @@ import { useApp } from '../../../context/AppContext';
 import { getConversationReply } from '../../../lib/gemini';
 import { isSpeechRecognitionSupported, speakText, startSpeechRecognition } from '../../../lib/speech';
 
-export const ConversationMode: React.FC<{ topicId: string }> = ({ topicId }) => {
+interface ConversationModeProps {
+  topicId: string;
+  allowedTopicIds?: string[];
+  topicTitleOverride?: string;
+  targetWordsOverride?: string[];
+}
+
+export const ConversationMode: React.FC<ConversationModeProps> = ({
+  topicId,
+  allowedTopicIds,
+  topicTitleOverride,
+  targetWordsOverride,
+}) => {
   const { state, setActiveTab, logPractice } = useApp();
 
-  const scenarios = useMemo(
-    () => state.conversations.filter((c) => topicId === 'all' || c.topicId === topicId),
-    [state.conversations, topicId]
-  );
+  const scenarios = useMemo(() => {
+    const allowedSet = allowedTopicIds ? new Set(allowedTopicIds) : null;
+    const filtered = state.conversations.filter((c) => {
+      if (topicId !== 'all') return c.topicId === topicId;
+      if (allowedSet && allowedSet.size > 0) return allowedSet.has(c.topicId);
+      return true;
+    });
+    return filtered;
+  }, [state.conversations, topicId, allowedTopicIds]);
 
   const [mode, setMode] = useState<'scripted' | 'ai'>('scripted');
   const [selectedScenarioIdx, setSelectedScenarioIdx] = useState(0);
@@ -18,17 +35,16 @@ export const ConversationMode: React.FC<{ topicId: string }> = ({ topicId }) => 
 
   // Free AI roleplay state
   const topic = state.topics.find((t) => t.id === topicId) ?? state.topics[0];
-  const topicWords = useMemo(
-    () => state.cards.filter((c) => !topic || c.topicId === topic.id).map((c) => c.word),
-    [state.cards, topic]
-  );
+  const effectiveTopicTitle = topicTitleOverride || topic?.title || 'everyday topics';
+  const topicWords = useMemo(() => {
+    if (targetWordsOverride && targetWordsOverride.length > 0) return targetWordsOverride;
+    return state.cards.filter((c) => !topic || c.topicId === topic.id).map((c) => c.word);
+  }, [targetWordsOverride, state.cards, topic]);
 
   const [messages, setMessages] = useState<{ role: 'user' | 'model'; text: string }[]>([
     {
       role: 'model',
-      text: `Hi! Let's practice a short English conversation about "${
-        topic?.title ?? 'everyday topics'
-      }". How has your week been going so far?`,
+      text: `Hi! Let's practice a short English conversation about "${effectiveTopicTitle}". How has your week been going so far?`,
     },
   ]);
   const [draft, setDraft] = useState('');
@@ -56,7 +72,7 @@ export const ConversationMode: React.FC<{ topicId: string }> = ({ topicId }) => 
     try {
       const reply = await getConversationReply({
         apiKey: state.settings.geminiApiKey,
-        topicTitle: topic?.title ?? 'General English',
+        topicTitle: effectiveTopicTitle,
         history: nextHistory,
         targetWords: topicWords,
       });

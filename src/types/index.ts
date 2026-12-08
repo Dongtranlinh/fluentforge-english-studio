@@ -1,4 +1,4 @@
-export type PartOfSpeech = 'noun' | 'verb' | 'adj' | 'adv' | 'phrase' | 'idiom' | 'other';
+export type PartOfSpeech = 'noun' | 'verb' | 'adj' | 'adv' | 'phrase' | 'idiom' | 'other' | '';
 
 export interface Course {
   id: string;
@@ -6,6 +6,22 @@ export interface Course {
   description: string;
   color: string;
   createdAt: string;
+}
+
+export type TopicStudyPriority = 'relaxed' | 'standard' | 'intensive' | 'exam';
+
+export interface TopicSrsSchedule {
+  enabled: boolean;
+  priority: TopicStudyPriority;
+  dailyNewLimit: number;
+  dailyReviewLimit?: number;
+  intervalMultiplier: number; // e.g., 0.75 (more frequent), 1.0 (standard SM-2), 1.25 (relaxed)
+  maxIntervalDays?: number;
+  studyDays: number[]; // Bangkok weekdays: 0=Mon .. 6=Sun
+  targetMasteryDate?: string; // YYYY-MM-DD (optional)
+  pinnedDates?: string[]; // Specific YYYY-MM-DD dates user chose to study this topic
+  skippedDates?: string[]; // Specific YYYY-MM-DD dates user deferred/skipped this topic
+  updatedAt?: string;
 }
 
 export interface Topic {
@@ -16,6 +32,7 @@ export interface Topic {
   category: 'core' | 'thinking-studio' | 'custom';
   color: string;
   sourceSessionId?: string;
+  srsSchedule?: TopicSrsSchedule;
   createdAt: string;
 }
 
@@ -25,10 +42,12 @@ export interface VocabCard {
   word: string;
   phonetic: string;
   partOfSpeech: PartOfSpeech;
+  definitionEn?: string;
   meaning: string;
   example: string;
   exampleTranslation: string;
   collocations: string[];
+  synonyms?: string[];
   notes?: string;
   // SM-2 Spaced Repetition fields
   easeFactor: number;
@@ -127,6 +146,17 @@ export interface DictationItem {
 
 export type ThinkingSourceType = 'podcast' | 'article' | 'video';
 
+export type AnnotationStyle = 'highlight' | 'underline' | 'both';
+export type AnnotationColor = 'amber' | 'teal' | 'blue' | 'rose';
+
+export interface TextAnnotation {
+  id: string;
+  text: string;
+  style: AnnotationStyle;
+  color?: AnnotationColor;
+  createdAt: string;
+}
+
 export interface ThinkingSession {
   id: string;
   title: string;
@@ -134,6 +164,7 @@ export interface ThinkingSession {
   sourceUrl: string;
   contentText: string;
   linkedTopicId: string;
+  annotations?: TextAnnotation[];
   speakTranscript: string;
   speakDurationSec: number;
   rewriteText: string;
@@ -258,7 +289,8 @@ export type ReviewSubMode =
   | 'grammar'
   | 'reading-cloze'
   | 'test'
-  | 'dictation';
+  | 'dictation'
+  | 'schedule';
 
 export type PracticeSubTab =
   | 'learn'

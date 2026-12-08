@@ -1,4 +1,10 @@
-export async function callGeminiPrompt(apiKey: string, prompt: string): Promise<string> {
+import { IeltsDialogueItem, IeltsPart, ReadingPassage } from '../types';
+
+export async function callGeminiPrompt(
+  apiKey: string,
+  prompt: string,
+  options?: { maxOutputTokens?: number; temperature?: number }
+): Promise<string> {
   if (!apiKey.trim()) {
     throw new Error('Chưa nhập Gemini API Key trong phần Cài đặt.');
   }
@@ -13,8 +19,8 @@ export async function callGeminiPrompt(apiKey: string, prompt: string): Promise<
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 900,
+        temperature: options?.temperature ?? 0.7,
+        maxOutputTokens: options?.maxOutputTokens ?? 900,
       },
     }),
   });
@@ -140,5 +146,219 @@ Return ONLY valid JSON without markdown code fences in this exact shape:
     titleVi: parsed.titleVi ?? params.topicName,
     enText: parsed.enText,
     viSample: parsed.viSample,
+  };
+}
+
+export async function generateClozePassageByAi(params: {
+  apiKey: string;
+  topicTitle: string;
+  kind: 'paragraph' | 'dialogue';
+  targetWords: { word: string; meaning: string }[];
+}): Promise<{ title: string; templateText: string }> {
+  const vocabList = params.targetWords
+    .slice(0, 8)
+    .map((w) => `- ${w.word}${w.meaning ? ` (${w.meaning})` : ''}`)
+    .join('\n');
+
+  const prompt = `Create a natural English ${
+    params.kind === 'dialogue' ? 'short dialogue between 2 speakers' : 'reading paragraph (70-110 words)'
+  } on the topic "${params.topicTitle}".
+You MUST include as many of these exact target words/phrases as possible, and wrap EACH target word/phrase inside double square brackets like [[word]] so the learner can fill in the blanks:
+${vocabList || '- general vocabulary'}
+
+Return ONLY valid JSON without markdown code fences:
+{"title":"Short Vietnamese + English title","templateText":"Text with [[word]] blanks..."}`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt, {
+    maxOutputTokens: 1000,
+    temperature: 0.7,
+  });
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned) as { title?: string; templateText?: string };
+  if (!parsed.templateText?.trim()) {
+    throw new Error('Phản hồi AI không đúng định dạng bài điền từ.');
+  }
+  return {
+    title: parsed.title?.trim() || `AI Cloze: ${params.topicTitle}`,
+    templateText: parsed.templateText.trim(),
+  };
+}
+
+export async function generateReadingPassageByAi(params: {
+  apiKey: string;
+  topicId: string;
+  topicTitle: string;
+  targetWords: { word: string; meaning: string }[];
+}): Promise<Omit<ReadingPassage, 'id'>> {
+  const vocabList = params.targetWords
+    .slice(0, 8)
+    .map((w) => `- ${w.word}${w.meaning ? ` (${w.meaning})` : ''}`)
+    .join('\n');
+
+  const prompt = `Create a natural English reading comprehension passage (2 paragraphs, ~120-160 words total, CEFR B2) on the topic "${params.topicTitle}".
+Naturally incorporate these target words/phrases (using exact base spelling where natural):
+${vocabList || '- general academic expressions'}
+
+Also create 3 multiple-choice comprehension & vocabulary-in-context questions (questions & explanations in Vietnamese, options in Vietnamese or English).
+Return ONLY valid JSON without markdown code fences:
+{
+  "title": "English Passage Title",
+  "level": "B2",
+  "paragraphs": ["Paragraph 1...", "Paragraph 2..."],
+  "targetWords": ["word1", "word2"],
+  "questions": [
+    {
+      "question": "Question text...",
+      "options": ["Option A", "Option B", "Option C"],
+      "correctIndex": 0,
+      "explanation": "Vietnamese explanation..."
+    }
+  ]
+}`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt, {
+    maxOutputTokens: 1500,
+    temperature: 0.7,
+  });
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned) as {
+    title?: string;
+    level?: 'B1' | 'B2' | 'C1';
+    paragraphs?: string[];
+    targetWords?: string[];
+    questions?: {
+      question?: string;
+      options?: string[];
+      correctIndex?: number;
+      explanation?: string;
+    }[];
+  };
+
+  if (!Array.isArray(parsed.paragraphs) || parsed.paragraphs.length === 0) {
+    throw new Error('Phản hồi AI không đúng định dạng bài đọc hiểu.');
+  }
+
+  const stamp = Date.now().toString(36);
+  return {
+    topicId: params.topicId,
+    title: parsed.title?.trim() || params.topicTitle,
+    level: parsed.level === 'B1' || parsed.level === 'C1' ? parsed.level : 'B2',
+    paragraphs: parsed.paragraphs.filter((p) => typeof p === 'string' && p.trim().length > 0),
+    targetWords:
+      Array.isArray(parsed.targetWords) && parsed.targetWords.length > 0
+        ? parsed.targetWords
+        : params.targetWords.slice(0, 8).map((w) => w.word),
+    questions: (Array.isArray(parsed.questions) ? parsed.questions : [])
+      .filter((q) => q.question && Array.isArray(q.options) && q.options.length >= 2)
+      .map((q, idx) => ({
+        id: `ai-rq-${stamp}-${idx}`,
+        question: q.question!,
+        options: q.options!,
+        correctIndex:
+          typeof q.correctIndex === 'number' &&
+          q.correctIndex >= 0 &&
+          q.correctIndex < q.options!.length
+            ? q.correctIndex
+            : 0,
+        explanation: q.explanation ?? '',
+      })),
+  };
+}
+
+export async function generateIeltsDialogueByAi(params: {
+  apiKey: string;
+  part: IeltsPart;
+  topicId: string;
+  topicTitles: string[];
+  targetWords: { word: string; meaning: string }[];
+}): Promise<IeltsDialogueItem> {
+  const partDescriptions: Record<IeltsPart, string> = {
+    1: 'IELTS Speaking Part 1 — Short realistic Examiner & Candidate Q&A interview (4-6 short natural turns)',
+    2: 'IELTS Speaking Part 2 — Cue Card prompt followed by a cohesive 120-150 word Candidate monologue',
+    3: 'IELTS Speaking Part 3 — In-depth analytical Examiner & Candidate discussion (4-6 turns with nuanced arguments)',
+  };
+  const partLabels: Record<IeltsPart, string> = {
+    1: 'Part 1 — Hội thoại ngắn đời sống (IELTS AI)',
+    2: 'Part 2 — Độc thoại Cue Card (IELTS AI)',
+    3: 'Part 3 — Thảo luận chuyên sâu (IELTS AI)',
+  };
+
+  const vocabList =
+    params.targetWords.length > 0
+      ? params.targetWords
+          .slice(0, 10)
+          .map((w) => `- ${w.word}${w.meaning ? ` (${w.meaning})` : ''}`)
+          .join('\n')
+      : '- natural everyday academic expressions';
+
+  const topicLabel = params.topicTitles.join(', ') || 'General English';
+
+  const prompt = `You are an IELTS Speaking & Reading material designer for a Vietnamese English learner.
+Task: Create an authentic ${partDescriptions[params.part]} on the topic(s): "${topicLabel}".
+You MUST naturally weave in as many of these target vocabulary items as possible (keep their exact base spelling where natural):
+${vocabList}
+
+Also create 3 multiple-choice questions testing vocabulary-in-context and comprehension from the dialogue/passage (questions and Vietnamese explanations).
+Return ONLY valid JSON without markdown fences in this exact shape:
+{
+  "title": "Short descriptive title in English + Vietnamese",
+  "passage": ["Paragraph or speaker line 1", "Paragraph or speaker line 2"],
+  "targetWords": ["word1", "word2"],
+  "questions": [
+    {
+      "question": "Question text in Vietnamese or English",
+      "options": ["Option A", "Option B", "Option C"],
+      "correctIndex": 0,
+      "explanation": "Clear explanation in Vietnamese"
+    }
+  ]
+}`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt, {
+    maxOutputTokens: 1600,
+    temperature: 0.7,
+  });
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned) as {
+    title?: string;
+    passage?: string[];
+    targetWords?: string[];
+    questions?: {
+      question?: string;
+      options?: string[];
+      correctIndex?: number;
+      explanation?: string;
+    }[];
+  };
+
+  if (!Array.isArray(parsed.passage) || parsed.passage.length === 0) {
+    throw new Error('Phản hồi AI không đúng định dạng đoạn hội thoại IELTS.');
+  }
+
+  const stamp = Date.now().toString(36);
+  return {
+    id: `ai-ielts-${params.part}-${stamp}`,
+    part: params.part,
+    topicId: params.topicId,
+    title: parsed.title?.trim() || `${partLabels[params.part]} — ${topicLabel}`,
+    formatLabel: partLabels[params.part],
+    passage: parsed.passage.filter((p) => typeof p === 'string' && p.trim().length > 0),
+    targetWords: Array.isArray(parsed.targetWords) && parsed.targetWords.length > 0
+      ? parsed.targetWords
+      : params.targetWords.slice(0, 8).map((w) => w.word),
+    questions: (Array.isArray(parsed.questions) ? parsed.questions : [])
+      .filter((q) => q.question && Array.isArray(q.options) && q.options.length >= 2)
+      .map((q, idx) => ({
+        id: `ai-iq-${stamp}-${idx}`,
+        question: q.question!,
+        options: q.options!,
+        correctIndex:
+          typeof q.correctIndex === 'number' &&
+          q.correctIndex >= 0 &&
+          q.correctIndex < q.options!.length
+            ? q.correctIndex
+            : 0,
+        explanation: q.explanation ?? '',
+      })),
   };
 }

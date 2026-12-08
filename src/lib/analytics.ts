@@ -7,15 +7,18 @@ import {
   VocabCard,
 } from '../types';
 import {
+  DEFAULT_STUDY_DAYS,
   getCardDueDateBangkok,
   getCardStage,
   isCardDueTodayBangkok,
   isCardMastered,
   isCardOverdue,
+  snapDateToStudyDays,
 } from './srs';
 import {
   addDaysToBangkokDate,
   getBangkokDateString,
+  getBangkokWeekdayIndex,
   getStartOfBangkokWeekDateString,
 } from './time';
 
@@ -59,7 +62,7 @@ const SKILL_LABELS: Record<PracticeSubTab | 'thinking' | 'translation', string> 
   learn: 'Kết hợp / Ghi nhớ',
   speaking: 'Speaking',
   conversation: 'Hội thoại',
-  grammar: 'Ngữ pháp',
+  grammar: 'Dịch câu',
   reading: 'Đọc hiểu',
   game: 'Test / Game',
   dictation: 'Nghe Chép',
@@ -81,12 +84,17 @@ export function getScopedData(state: AppDataState, courseId: string) {
       : state.topics.filter((t) => t.courseId === courseId);
   const topicIds = new Set(topics.map((t) => t.id));
   const cards = state.cards.filter((c) => topicIds.has(c.topicId));
-  const logs =
-    courseId === 'all'
-      ? state.practiceLogs
-      : state.practiceLogs.filter(
-          (l) => l.courseId === courseId || (l.topicId && topicIds.has(l.topicId))
-        );
+
+  // Always exclude orphaned logs whose topic or card was deleted
+  const allTopicIds = new Set(state.topics.map((t) => t.id));
+  const allCardIds = new Set(state.cards.map((c) => c.id));
+  const logs = state.practiceLogs.filter((l) => {
+    if (l.topicId && !allTopicIds.has(l.topicId)) return false;
+    if (l.cardId && !allCardIds.has(l.cardId)) return false;
+    if (courseId === 'all') return true;
+    return l.courseId === courseId || (l.topicId ? topicIds.has(l.topicId) : false);
+  });
+
   return { topics, topicIds, cards, logs };
 }
 
@@ -101,29 +109,94 @@ export function buildTodaySessionQueue(
   allSessionCards: VocabCard[];
   estimatedMinutes: number;
 } {
-  const { cards } = getScopedData(state, courseId);
+  const { topics, cards } = getScopedData(state, courseId);
+  const topicMap = new Map(topics.map((t) => [t.id, t]));
+  const todayWeekday = getBangkokWeekdayIndex(todayStr);
+
+  const isTopicSkippedToday = (topicId: string) => {
+    const sched = topicMap.get(topicId)?.srsSchedule;
+    return Boolean(sched?.enabled && sched.skippedDates?.includes(todayStr));
+  };
 
   const overdueCards = cards
-    .filter((c) => isCardOverdue(c, todayStr))
+    .filter((c) => !isTopicSkippedToday(c.topicId) && isCardOverdue(c, todayStr))
     .sort((a, b) => new Date(a.nextReviewAt).getTime() - new Date(b.nextReviewAt).getTime());
 
-  const dueReviewCards = cards
-    .filter((c) => c.totalReviews > 0 && isCardDueTodayBangkok(c, todayStr) && !isCardOverdue(c, todayStr))
+  const rawDueReviewCards = cards
+    .filter(
+      (c) =>
+        !isTopicSkippedToday(c.topicId) &&
+        c.totalReviews > 0 &&
+        isCardDueTodayBangkok(c, todayStr) &&
+        !isCardOverdue(c, todayStr)
+    )
     .sort((a, b) => new Date(a.nextReviewAt).getTime() - new Date(b.nextReviewAt).getTime());
 
-  const newCardsStudiedToday = cards.filter(
-    (c) =>
+  // Respect per-topic dailyReviewLimit, studyDays, pinnedDates & skippedDates for due reviews
+  const topicDueUsed = new Map<string, number>();
+  const dueReviewCards = rawDueReviewCards.filter((card) => {
+    const topic = topicMap.get(card.topicId);
+    const sched = topic?.srsSchedule;
+    if (!sched?.enabled) return true;
+    const isPinnedToday = sched.pinnedDates?.includes(todayStr) ?? false;
+    if (!isPinnedToday && sched.studyDays.length > 0 && !sched.studyDays.includes(todayWeekday)) {
+      return false;
+    }
+    if (sched.dailyReviewLimit && sched.dailyReviewLimit > 0) {
+      const used = topicDueUsed.get(card.topicId) ?? 0;
+      if (used >= sched.dailyReviewLimit) return false;
+      topicDueUsed.set(card.topicId, used + 1);
+    }
+    return true;
+  });
+
+  // Count new cards studied today per topic & globally (for topics without custom schedule)
+  const newStudiedTodayByTopic = new Map<string, number>();
+  let defaultNewStudiedToday = 0;
+
+  for (const c of cards) {
+    if (
       c.totalReviews > 0 &&
       c.lastReviewedAt &&
       getBangkokDateString(c.lastReviewedAt) === todayStr &&
       c.totalReviews === 1
-  ).length;
+    ) {
+      const topic = topicMap.get(c.topicId);
+      if (topic?.srsSchedule?.enabled) {
+        newStudiedTodayByTopic.set(c.topicId, (newStudiedTodayByTopic.get(c.topicId) ?? 0) + 1);
+      } else {
+        defaultNewStudiedToday += 1;
+      }
+    }
+  }
 
-  const remainingNewAllowance = Math.max(0, (state.settings.dailyNewLimit || 10) - newCardsStudiedToday);
+  let remainingDefaultAllowance = Math.max(0, (state.settings.dailyNewLimit || 10) - defaultNewStudiedToday);
+  const customNewAddedByTopic = new Map<string, number>();
   const newPool = cards.filter(
-    (c) => getCardStage(c) === 'new' && isCardDueTodayBangkok(c, todayStr)
+    (c) => !isTopicSkippedToday(c.topicId) && getCardStage(c) === 'new' && isCardDueTodayBangkok(c, todayStr)
   );
-  const newToLearnCards = newPool.slice(0, remainingNewAllowance);
+
+  const newToLearnCards: VocabCard[] = [];
+  for (const card of newPool) {
+    const topic = topicMap.get(card.topicId);
+    const sched = topic?.srsSchedule;
+    if (sched?.enabled) {
+      const isPinnedToday = sched.pinnedDates?.includes(todayStr) ?? false;
+      if (!isPinnedToday && sched.studyDays.length > 0 && !sched.studyDays.includes(todayWeekday)) {
+        continue;
+      }
+      const topicLimit = sched.dailyNewLimit ?? (state.settings.dailyNewLimit || 10);
+      const alreadyDone = newStudiedTodayByTopic.get(card.topicId) ?? 0;
+      const added = customNewAddedByTopic.get(card.topicId) ?? 0;
+      if (alreadyDone + added < topicLimit) {
+        newToLearnCards.push(card);
+        customNewAddedByTopic.set(card.topicId, added + 1);
+      }
+    } else if (remainingDefaultAllowance > 0) {
+      newToLearnCards.push(card);
+      remainingDefaultAllowance -= 1;
+    }
+  }
 
   const allSessionCards = [...overdueCards, ...dueReviewCards, ...newToLearnCards];
 
@@ -148,6 +221,102 @@ export function buildTodaySessionQueue(
     allSessionCards,
     estimatedMinutes,
   };
+}
+
+export interface CompletedTodayTopicSummary {
+  topic: Topic;
+  cards: VocabCard[];
+  reviewCount: number;
+}
+
+/**
+ * Returns topics and cards that the user already studied/reviewed today (Asia/Bangkok),
+ * used for "Ôn lại các topic đã học hôm nay" when today's pending SRS queue is finished.
+ */
+export function buildTodayCompletedSummary(
+  state: AppDataState,
+  courseId: string,
+  todayStr = getBangkokDateString()
+): {
+  completedTopics: CompletedTodayTopicSummary[];
+  completedCards: VocabCard[];
+} {
+  const { topics, cards, logs } = getScopedData(state, courseId);
+  const topicMap = new Map(topics.map((t) => [t.id, t]));
+  const cardMap = new Map(cards.map((c) => [c.id, c]));
+
+  const reviewedCardIds = new Set<string>();
+  const logCountByTopic = new Map<string, number>();
+
+  for (const card of cards) {
+    if (card.lastReviewedAt && getBangkokDateString(card.lastReviewedAt) === todayStr) {
+      reviewedCardIds.add(card.id);
+    }
+  }
+
+  for (const log of logs) {
+    if (log.date !== todayStr) continue;
+    if (log.cardId && cardMap.has(log.cardId)) {
+      reviewedCardIds.add(log.cardId);
+    }
+    const resolvedTopicId =
+      log.topicId ?? (log.cardId ? cardMap.get(log.cardId)?.topicId : undefined);
+    if (resolvedTopicId && topicMap.has(resolvedTopicId)) {
+      logCountByTopic.set(resolvedTopicId, (logCountByTopic.get(resolvedTopicId) ?? 0) + 1);
+    }
+  }
+
+  const cardsByTopic = new Map<string, VocabCard[]>();
+  for (const cardId of reviewedCardIds) {
+    const card = cardMap.get(cardId);
+    if (!card || !topicMap.has(card.topicId)) continue;
+    const arr = cardsByTopic.get(card.topicId) ?? [];
+    arr.push(card);
+    cardsByTopic.set(card.topicId, arr);
+  }
+
+  const practicedTopicIds = new Set<string>([
+    ...cardsByTopic.keys(),
+    ...logCountByTopic.keys(),
+  ]);
+
+  const completedTopics: CompletedTodayTopicSummary[] = [];
+  const seenCardIds = new Set<string>();
+  const completedCards: VocabCard[] = [];
+
+  for (const topicId of practicedTopicIds) {
+    const topic = topicMap.get(topicId);
+    if (!topic) continue;
+    let topicCards = cardsByTopic.get(topicId) ?? [];
+    if (topicCards.length === 0) {
+      // If user practiced a topic via Reading/Grammar/Speaking without individual card logs,
+      // include that topic's cards (up to its daily limit) so they can still review it.
+      const limit = topic.srsSchedule?.enabled
+        ? topic.srsSchedule.dailyNewLimit
+        : state.settings.dailyNewLimit || 10;
+      topicCards = cards.filter((c) => c.topicId === topicId).slice(0, Math.max(limit, 5));
+    }
+    if (topicCards.length === 0) continue;
+
+    completedTopics.push({
+      topic,
+      cards: topicCards,
+      reviewCount: logCountByTopic.get(topicId) ?? topicCards.length,
+    });
+
+    for (const c of topicCards) {
+      if (!seenCardIds.has(c.id)) {
+        seenCardIds.add(c.id);
+        completedCards.push(c);
+      }
+    }
+  }
+
+  completedTopics.sort(
+    (a, b) => b.reviewCount - a.reviewCount || a.topic.title.localeCompare(b.topic.title)
+  );
+
+  return { completedTopics, completedCards };
 }
 
 export function computeFourMetrics(
@@ -203,8 +372,8 @@ export function computeFourMetrics(
     cursor = addDaysToBangkokDate(cursor, -1);
   }
 
-  // 4. Overdue backlog
-  const overdueCount = cards.filter((c) => isCardOverdue(c, todayStr)).length;
+  // 4. Overdue backlog (synced with buildTodaySessionQueue so Hero, 4-metrics, and Table always match)
+  const overdueCount = buildTodaySessionQueue(state, courseId, todayStr).overdueCards.length;
 
   return {
     retention30d,
@@ -222,6 +391,19 @@ export function buildTopicSummaries(
 ): TopicRowSummary[] {
   const { topics, cards } = getScopedData(state, courseId);
   const courseMap = new Map(state.courses.map((c) => [c.id, c]));
+  const todayQueue = buildTodaySessionQueue(state, courseId, todayStr);
+
+  const overdueByTopic = new Map<string, VocabCard[]>();
+  for (const c of todayQueue.overdueCards) {
+    const arr = overdueByTopic.get(c.topicId) ?? [];
+    arr.push(c);
+    overdueByTopic.set(c.topicId, arr);
+  }
+
+  const todayCountByTopic = new Map<string, number>();
+  for (const c of todayQueue.allSessionCards) {
+    todayCountByTopic.set(c.topicId, (todayCountByTopic.get(c.topicId) ?? 0) + 1);
+  }
 
   const rows: TopicRowSummary[] = topics.map((topic) => {
     const topicCards = cards.filter((c) => c.topicId === topic.id);
@@ -229,16 +411,49 @@ export function buildTopicSummaries(
     const masteredCount = topicCards.filter(isCardMastered).length;
     const learningCount = Math.max(0, topicCards.length - newCount - masteredCount);
 
-    const overdueCount = topicCards.filter((c) => isCardOverdue(c, todayStr)).length;
-    const dueTodayCount = topicCards.filter((c) => isCardDueTodayBangkok(c, todayStr)).length;
+    const topicOverdueCards = overdueByTopic.get(topic.id) ?? [];
+    const overdueCount = topicOverdueCards.length;
+    const dueTodayCount = todayCountByTopic.get(topic.id) ?? 0;
 
     let nextDueDays: number | null = null;
-    if (topicCards.length > 0) {
-      const sortedDates = topicCards.map(getCardDueDateBangkok).sort();
-      const earliest = sortedDates[0];
+    if (overdueCount > 0) {
+      const earliest = topicOverdueCards.map(getCardDueDateBangkok).sort()[0];
       const diffMs =
         new Date(`${earliest}T00:00:00Z`).getTime() - new Date(`${todayStr}T00:00:00Z`).getTime();
       nextDueDays = Math.round(diffMs / 86400000);
+    } else if (dueTodayCount > 0) {
+      nextDueDays = 0;
+    } else if (topicCards.length > 0) {
+      const tomorrowStr = addDaysToBangkokDate(todayStr, 1);
+      const futureDates = topicCards
+        .map(getCardDueDateBangkok)
+        .filter((d) => d > todayStr)
+        .sort();
+
+      const hasDeferredPending = topicCards.some((c) => getCardDueDateBangkok(c) <= todayStr);
+      let candidateDate = futureDates[0] ?? null;
+
+      if (hasDeferredPending) {
+        const sched = topic.srsSchedule;
+        const studyDays = sched?.enabled && sched.studyDays.length > 0
+          ? sched.studyDays
+          : DEFAULT_STUDY_DAYS;
+        let nextStudy = snapDateToStudyDays(tomorrowStr, studyDays);
+        const skippedSet = new Set(sched?.skippedDates ?? []);
+        for (let guard = 0; guard < 14 && skippedSet.has(nextStudy); guard += 1) {
+          nextStudy = snapDateToStudyDays(addDaysToBangkokDate(nextStudy, 1), studyDays);
+        }
+        if (!candidateDate || nextStudy < candidateDate) {
+          candidateDate = nextStudy;
+        }
+      }
+
+      if (candidateDate) {
+        const diffMs =
+          new Date(`${candidateDate}T00:00:00Z`).getTime() -
+          new Date(`${todayStr}T00:00:00Z`).getTime();
+        nextDueDays = Math.round(diffMs / 86400000);
+      }
     }
 
     const totalReviews = topicCards.reduce((s, c) => s + c.totalReviews, 0);

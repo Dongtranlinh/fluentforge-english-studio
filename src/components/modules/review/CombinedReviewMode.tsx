@@ -1,259 +1,558 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Layers, Volume2, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  CheckSquare,
+  Headphones,
+  Layers,
+  MessageSquare,
+  Mic,
+  PenTool,
+  RotateCcw,
+  SkipForward,
+  Trophy,
+  Volume2,
+  XCircle,
+} from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { getCardPrimaryMeaning } from '../../../lib/srs';
 import { normalizeEnglishText, speakText } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
+import { SpeakingMode } from '../practice/SpeakingMode';
+import { DictationReviewMode } from './DictationReviewMode';
+import { GrammarReviewMode } from './GrammarReviewMode';
+import { IeltsDialogueReviewMode } from './IeltsDialogueReviewMode';
+import { ReadingClozeReviewMode } from './ReadingClozeReviewMode';
+import { TestQuizReviewMode } from './TestQuizReviewMode';
 
-type StepType = 'mcq' | 'fill' | 'translate' | 'listen';
+type CombinedStageId =
+  | 'vocab-drill'
+  | 'grammar'
+  | 'dictation'
+  | 'speaking'
+  | 'reading'
+  | 'ielts'
+  | 'test';
+
+interface CombinedStageMeta {
+  id: CombinedStageId;
+  label: string;
+  icon: React.ReactNode;
+  available: boolean;
+  unavailableReason?: string;
+}
 
 interface CombinedReviewModeProps {
   cards: VocabCard[];
   allPoolCards: VocabCard[];
+  selectedTopicId?: string;
+  todayTopicIds?: string[];
+  scopeKey?: string;
+  isTodayMode?: boolean;
   onOpenFlashcardForCard: (topicId: string) => void;
 }
 
 export const CombinedReviewMode: React.FC<CombinedReviewModeProps> = ({
   cards,
   allPoolCards,
+  selectedTopicId = 'all',
+  todayTopicIds = [],
+  scopeKey,
+  isTodayMode = false,
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
-  const [cursor, setCursor] = useState(0);
-  const [typedAnswer, setTypedAnswer] = useState('');
-  const [pickedOptionId, setPickedOptionId] = useState<string | null>(null);
-  const [result, setResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [lockedCards] = useState<VocabCard[]>(() => cards);
+  const [lockedPool] = useState<VocabCard[]>(() =>
+    allPoolCards.length >= 4 ? allPoolCards : state.cards
+  );
 
-  const stepOrder: StepType[] = ['mcq', 'fill', 'translate', 'listen'];
-  const currentCard = cards[cursor % Math.max(cards.length, 1)] ?? null;
-  const currentType = stepOrder[cursor % stepOrder.length];
+  const hasApiKey = Boolean(state.settings.geminiApiKey.trim());
 
-  const mcqOptions = useMemo(() => {
-    if (!currentCard) return [];
-    const pool = allPoolCards.length >= 4 ? allPoolCards : state.cards;
-    const distractors = pool.filter((c) => c.id !== currentCard.id).slice(0, 3);
-    return [currentCard, ...distractors].sort((a, b) => a.meaning.localeCompare(b.meaning));
-  }, [currentCard, allPoolCards, state.cards]);
+  const activeTopicIds = useMemo(() => {
+    if (selectedTopicId !== 'all') return [selectedTopicId];
+    if (isTodayMode && todayTopicIds.length > 0) return todayTopicIds;
+    return Array.from(new Set(lockedCards.map((c) => c.topicId)));
+  }, [selectedTopicId, isTodayMode, todayTopicIds, lockedCards]);
 
-  if (!currentCard) {
+  const hasTopicReading = useMemo(() => {
+    const set = new Set(activeTopicIds);
+    const hasCloze = state.customClozeItems.some((c) => set.has(c.topicId));
+    const hasPassage = state.readingPassages.some((r) => set.has(r.topicId));
+    return hasCloze || hasPassage || hasApiKey;
+  }, [activeTopicIds, state.customClozeItems, state.readingPassages, hasApiKey]);
+
+  const stages: CombinedStageMeta[] = useMemo(
+    () => [
+      {
+        id: 'vocab-drill',
+        label: '1. Nhớ từ nhanh',
+        icon: <Layers size={14} />,
+        available: lockedCards.length > 0,
+        unavailableReason: 'Không có thẻ',
+      },
+      {
+        id: 'grammar',
+        label: '2. Dịch câu',
+        icon: <PenTool size={14} />,
+        available: lockedCards.length > 0,
+        unavailableReason: 'Không có thẻ',
+      },
+      {
+        id: 'dictation',
+        label: '3. Nghe Chép',
+        icon: <Headphones size={14} />,
+        available: lockedCards.length > 0,
+        unavailableReason: 'Không có thẻ',
+      },
+      {
+        id: 'speaking',
+        label: '4. Speaking',
+        icon: <Mic size={14} />,
+        available: lockedCards.length > 0,
+        unavailableReason: 'Không có thẻ',
+      },
+      {
+        id: 'reading',
+        label: '5. Đọc hiểu',
+        icon: <BookOpen size={14} />,
+        available: lockedCards.length > 0 && hasTopicReading,
+        unavailableReason: 'Chưa có bài đọc / chưa có API Key',
+      },
+      {
+        id: 'ielts',
+        label: '6. Hội thoại IELTS',
+        icon: <MessageSquare size={14} />,
+        available: lockedCards.length > 0 && hasApiKey,
+        unavailableReason: 'Chưa có Gemini API Key',
+      },
+      {
+        id: 'test',
+        label: '7. Test / Game',
+        icon: <CheckSquare size={14} />,
+        available: lockedCards.length >= 2,
+        unavailableReason: 'Cần ít nhất 2 thẻ',
+      },
+    ],
+    [lockedCards.length, hasTopicReading, hasApiKey]
+  );
+
+  const firstAvailableIdx = stages.findIndex((s) => s.available);
+  const [stageIdx, setStageIdx] = useState<number>(firstAvailableIdx >= 0 ? firstAvailableIdx : 0);
+  const [completedStages, setCompletedStages] = useState<Set<CombinedStageId>>(new Set());
+  const [skippedStages, setSkippedStages] = useState<Set<CombinedStageId>>(new Set());
+  const [finishedAll, setFinishedAll] = useState(false);
+
+  // Stage 1: Quick multi-method vocab drill state (locked options)
+  const [drillItems] = useState(() =>
+    lockedCards.slice(0, 6).map((card, idx) => {
+      const othersPool = lockedPool.filter((c) => c.id !== card.id);
+      const distractors: VocabCard[] = [];
+      for (let k = 0; k < Math.min(3, othersPool.length); k += 1) {
+        distractors.push(othersPool[(idx * 3 + k) % othersPool.length]);
+      }
+      const options = [card, ...distractors].sort((a, b) =>
+        getCardPrimaryMeaning(a).localeCompare(getCardPrimaryMeaning(b))
+      );
+      const mode: 'mcq' | 'translate' = idx % 2 === 0 ? 'mcq' : 'translate';
+      return { card, options, mode };
+    })
+  );
+  const [drillCursor, setDrillCursor] = useState(0);
+  const [drillTyped, setDrillTyped] = useState('');
+  const [drillPickedId, setDrillPickedId] = useState<string | null>(null);
+  const [drillStatus, setDrillStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
+
+  if (lockedCards.length === 0) {
     return (
       <div className="card empty-box">
-        <p className="muted-text">Không có thẻ nào trong phạm vi đang chọn để luyện Kết hợp.</p>
+        <p className="muted-text">
+          {isTodayMode
+            ? 'Không còn thẻ nào trong Phiên hôm nay để luyện Kết hợp.'
+            : 'Không có thẻ nào trong phạm vi đang chọn để luyện Kết hợp.'}
+        </p>
       </div>
     );
   }
 
-  const recordOutcome = (isCorrect: boolean, attemptText: string, reason: string) => {
-    const elapsedSec = Math.max(2, Math.round((Date.now() - startedAt) / 1000));
-    setResult(isCorrect ? 'correct' : 'wrong');
-    reviewCard(currentCard.id, isCorrect ? 4 : 1, elapsedSec);
-    logPractice('learn', 1, currentCard.topicId, isCorrect ? 100 : 0, {
-      cardId: currentCard.id,
-      isCorrect,
-      durationSec: elapsedSec,
-      mistake: !isCorrect
+  const findNextAvailableIdx = (fromIdx: number): number => {
+    for (let i = fromIdx + 1; i < stages.length; i += 1) {
+      if (stages[i].available) return i;
+    }
+    return -1;
+  };
+
+  const findPrevAvailableIdx = (fromIdx: number): number => {
+    for (let i = fromIdx - 1; i >= 0; i -= 1) {
+      if (stages[i].available) return i;
+    }
+    return -1;
+  };
+
+  const currentStage = stages[stageIdx];
+
+  const advanceStage = (kind: 'complete' | 'skip') => {
+    if (!currentStage) return;
+    if (kind === 'complete') {
+      setCompletedStages((prev) => new Set(prev).add(currentStage.id));
+    } else {
+      setSkippedStages((prev) => new Set(prev).add(currentStage.id));
+    }
+    const nextIdx = findNextAvailableIdx(stageIdx);
+    if (nextIdx === -1) {
+      setFinishedAll(true);
+    } else {
+      setStageIdx(nextIdx);
+    }
+  };
+
+  const restartPipeline = () => {
+    setFinishedAll(false);
+    setCompletedStages(new Set());
+    setSkippedStages(new Set());
+    setStageIdx(firstAvailableIdx >= 0 ? firstAvailableIdx : 0);
+    setDrillCursor(0);
+    setDrillTyped('');
+    setDrillPickedId(null);
+    setDrillStatus('idle');
+  };
+
+  const activeDrill = drillItems[drillCursor % Math.max(drillItems.length, 1)] ?? null;
+
+  const handleDrillPick = (chosen: VocabCard) => {
+    if (!activeDrill || drillStatus !== 'idle') return;
+    setDrillPickedId(chosen.id);
+    const ok = chosen.id === activeDrill.card.id;
+    setDrillStatus(ok ? 'correct' : 'wrong');
+    reviewCard(activeDrill.card.id, ok ? 4 : 1, 10);
+    logPractice('learn', 1, activeDrill.card.topicId, ok ? 100 : 0, {
+      cardId: activeDrill.card.id,
+      isCorrect: ok,
+      durationSec: 10,
+      mistake: !ok
         ? {
-            target: currentCard.word,
-            attempt: attemptText,
-            reason,
-            cardId: currentCard.id,
-            topicId: currentCard.topicId,
+            target: activeDrill.card.word,
+            attempt: getCardPrimaryMeaning(chosen),
+            reason: 'Kết hợp (Nhớ từ nhanh)',
+            cardId: activeDrill.card.id,
+            topicId: activeDrill.card.topicId,
           }
         : undefined,
     });
   };
 
-  const handleMcqPick = (chosen: VocabCard) => {
-    if (result !== 'idle') return;
-    setPickedOptionId(chosen.id);
-    recordOutcome(
-      chosen.id === currentCard.id,
-      chosen.meaning,
-      'Kết hợp (Trắc nghiệm nghĩa)'
-    );
-  };
-
-  const handleTextSubmit = (e: React.FormEvent) => {
+  const handleDrillTranslate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (result !== 'idle' || !typedAnswer.trim()) return;
-    const ok = normalizeEnglishText(typedAnswer) === normalizeEnglishText(currentCard.word);
-    recordOutcome(
-      ok,
-      typedAnswer.trim(),
-      currentType === 'listen'
-        ? 'Kết hợp (Nghe & gõ từ)'
-        : currentType === 'fill'
-          ? 'Kết hợp (Điền câu)'
-          : 'Kết hợp (Dịch Việt → Anh)'
-    );
+    if (!activeDrill || drillStatus !== 'idle' || !drillTyped.trim()) return;
+    const ok = normalizeEnglishText(drillTyped) === normalizeEnglishText(activeDrill.card.word);
+    setDrillStatus(ok ? 'correct' : 'wrong');
+    reviewCard(activeDrill.card.id, ok ? 4 : 1, 12);
+    logPractice('learn', 1, activeDrill.card.topicId, ok ? 100 : 0, {
+      cardId: activeDrill.card.id,
+      isCorrect: ok,
+      durationSec: 12,
+      mistake: !ok
+        ? {
+            target: activeDrill.card.word,
+            attempt: drillTyped.trim(),
+            reason: 'Kết hợp (Dịch Việt → Anh)',
+            cardId: activeDrill.card.id,
+            topicId: activeDrill.card.topicId,
+          }
+        : undefined,
+    });
   };
 
-  const nextCard = () => {
-    setCursor((c) => (c + 1) % cards.length);
-    setTypedAnswer('');
-    setPickedOptionId(null);
-    setResult('idle');
-    setStartedAt(Date.now());
-  };
-
-  const maskedExample = currentCard.example
-    ? currentCard.example.replace(
-        new RegExp(currentCard.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
-        '_____'
-      )
-    : `(${currentCard.partOfSpeech}) ${currentCard.meaning}`;
-
-  const methodBadge: Record<StepType, string> = {
-    mcq: 'Phương pháp 1/4: Trắc nghiệm nhận diện nghĩa',
-    fill: 'Phương pháp 2/4: Điền từ vào câu ngữ cảnh',
-    translate: 'Phương pháp 3/4: Dịch nghĩa Việt → Anh',
-    listen: 'Phương pháp 4/4: Nghe phát âm & gõ lại từ',
+  const nextDrillCard = () => {
+    if (drillCursor + 1 >= drillItems.length) {
+      advanceStage('complete');
+      return;
+    }
+    setDrillCursor((c) => c + 1);
+    setDrillTyped('');
+    setDrillPickedId(null);
+    setDrillStatus('idle');
   };
 
   return (
-    <div className="card stack-md">
-      <div className="card-header">
-        <div>
-          <span className="pill pill-purple">{methodBadge[currentType]}</span>
-          <h3>Ôn kết hợp đa dạng phương pháp</h3>
+    <div className="stack-md">
+      {/* Unified Pipeline Stepper Bar */}
+      <div className="card stack-sm">
+        <div className="toolbar-row">
+          <div>
+            <strong>Chế độ Kết hợp toàn diện (Tất cả kỹ năng)</strong>
+            <div className="small-text muted-text">
+              Đi lần lượt các kỹ năng cho {lockedCards.length} thẻ đang chọn — mục nào thiếu dữ liệu
+              được tự động bỏ qua và bạn có thể bấm Bỏ qua bất cứ lúc nào.
+            </div>
+          </div>
+          {!finishedAll && (
+            <div className="toolbar-group">
+              {findPrevAvailableIdx(stageIdx) !== -1 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setStageIdx(findPrevAvailableIdx(stageIdx))}
+                >
+                  <ArrowLeft size={14} /> Bước trước
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => advanceStage('skip')}
+              >
+                <SkipForward size={14} /> Bỏ qua bước này
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => advanceStage('complete')}
+              >
+                Xong bước này <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </div>
-        <div className="toolbar-group">
-          <span className="pill">
-            Thẻ {(cursor % cards.length) + 1} / {cards.length}
-          </span>
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => onOpenFlashcardForCard(currentCard.topicId)}
-          >
-            <Layers size={14} /> Xem Flashcard
-          </button>
+
+        <div className="combined-stepper-row">
+          {stages.map((st, idx) => {
+            const isCurrent = !finishedAll && idx === stageIdx;
+            const isDone = completedStages.has(st.id);
+            const isSkipped = !st.available || skippedStages.has(st.id);
+            return (
+              <button
+                key={st.id}
+                type="button"
+                disabled={!st.available}
+                title={st.available ? st.label : `${st.label}: Tự bỏ qua (${st.unavailableReason})`}
+                className={`combined-step-chip ${isCurrent ? 'is-current' : ''} ${
+                  isDone ? 'is-done' : ''
+                } ${!st.available ? 'is-unavailable' : isSkipped ? 'is-skipped' : ''}`}
+                onClick={() => {
+                  setFinishedAll(false);
+                  setStageIdx(idx);
+                }}
+              >
+                {st.icon}
+                <span>{st.label}</span>
+                {!st.available && <span className="small-text">(Tự bỏ qua)</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {currentType === 'mcq' && (
-        <div className="stack-md">
-          <div className="learn-prompt-box">
-            <div className="toolbar-row">
-              <span className="pill pill-soft">{currentCard.partOfSpeech}</span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() =>
-                  speakText(currentCard.word, {
-                    lang: state.settings.ttsLang,
-                    rate: state.settings.ttsRate,
-                  })
-                }
-              >
-                <Volume2 size={15} /> Nghe từ
-              </button>
-            </div>
-            <div className="flashcard-word" style={{ fontSize: '2rem' }}>
-              {currentCard.word}
-            </div>
-            {currentCard.phonetic && <div className="muted-text">{currentCard.phonetic}</div>}
-          </div>
-
-          <div className="quiz-options">
-            {mcqOptions.map((opt) => {
-              let cls = 'quiz-opt';
-              if (result !== 'idle') {
-                if (opt.id === currentCard.id) cls += ' is-correct';
-                else if (opt.id === pickedOptionId) cls += ' is-wrong';
-              }
-              return (
-                <button key={opt.id} className={cls} onClick={() => handleMcqPick(opt)}>
-                  {opt.meaning}
-                </button>
-              );
-            })}
-          </div>
+      {finishedAll ? (
+        <div className="card empty-box">
+          <Trophy size={38} className="accent-text-teal" />
+          <h3>Bạn đã hoàn thành vòng ôn Kết hợp!</h3>
+          <p className="muted-text">
+            Hoàn thành {completedStages.size} chặng • Bỏ qua {skippedStages.size} chặng. Toàn bộ
+            kết quả đã được cập nhật vào lịch SRS.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={restartPipeline}>
+            <RotateCcw size={15} /> Luyện lại vòng Kết hợp
+          </button>
         </div>
-      )}
-
-      {(currentType === 'fill' || currentType === 'translate' || currentType === 'listen') && (
-        <form onSubmit={handleTextSubmit} className="stack-md">
-          <div className="learn-prompt-box">
-            {currentType === 'fill' && (
-              <>
-                <span className="small-text muted-text">Điền từ đúng vào chỗ trống:</span>
-                <div className="learn-meaning">“{maskedExample}”</div>
-                <span className="small-text muted-text">Nghĩa: {currentCard.meaning}</span>
-              </>
-            )}
-            {currentType === 'translate' && (
-              <>
-                <span className="small-text muted-text">
-                  Dịch sang tiếng Anh ({currentCard.partOfSpeech}):
-                </span>
-                <div className="learn-meaning">{currentCard.meaning}</div>
-              </>
-            )}
-            {currentType === 'listen' && (
-              <div className="toolbar-row">
+      ) : (
+        <>
+          {currentStage?.id === 'vocab-drill' && activeDrill && (
+            <div className="card stack-md">
+              <div className="card-header">
                 <div>
-                  <span className="small-text muted-text">Nghe và gõ chính xác từ tiếng Anh:</span>
-                  <div className="small-text muted-text">Nghĩa: {currentCard.meaning}</div>
+                  <span className="pill pill-purple">
+                    Chặng 1/7 • Nhớ từ nhanh ({drillCursor + 1}/{drillItems.length})
+                  </span>
+                  <h3>
+                    {activeDrill.mode === 'mcq'
+                      ? 'Trắc nghiệm nhận diện nghĩa'
+                      : 'Dịch nhanh Việt → Anh'}
+                  </h3>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() =>
-                    speakText(currentCard.word, {
-                      lang: state.settings.ttsLang,
-                      rate: state.settings.ttsRate,
-                    })
-                  }
-                >
-                  <Volume2 size={15} /> Nghe phát âm
-                </button>
+                <div className="toolbar-group">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={nextDrillCard}
+                  >
+                    <SkipForward size={14} /> Bỏ qua từ này
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => onOpenFlashcardForCard(activeDrill.card.topicId)}
+                  >
+                    <Layers size={14} /> Xem Flashcard
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
 
-          <div className="inline-input-row">
-            <input
-              placeholder="Nhập từ tiếng Anh..."
-              value={typedAnswer}
-              onChange={(e) => setTypedAnswer(e.target.value)}
-              disabled={result !== 'idle'}
-              autoFocus
-            />
-            {result === 'idle' && (
-              <button type="submit" className="btn btn-primary">
-                Kiểm tra
-              </button>
-            )}
-          </div>
-        </form>
-      )}
+              {activeDrill.mode === 'mcq' ? (
+                <div className="stack-md">
+                  <div className="learn-prompt-box">
+                    <div className="toolbar-row">
+                      {activeDrill.card.partOfSpeech && (
+                        <span className="pill pill-soft">{activeDrill.card.partOfSpeech}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() =>
+                          speakText(activeDrill.card.word, {
+                            lang: state.settings.ttsLang,
+                            rate: state.settings.ttsRate,
+                          })
+                        }
+                      >
+                        <Volume2 size={15} /> Nghe từ
+                      </button>
+                    </div>
+                    <div className="flashcard-word" style={{ fontSize: '2rem' }}>
+                      {activeDrill.card.word}
+                    </div>
+                  </div>
+                  <div className="quiz-options">
+                    {activeDrill.options.map((opt) => {
+                      let cls = 'quiz-opt';
+                      if (drillStatus !== 'idle') {
+                        if (opt.id === activeDrill.card.id) cls += ' is-correct';
+                        else if (opt.id === drillPickedId) cls += ' is-wrong';
+                      }
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={drillStatus !== 'idle'}
+                          className={cls}
+                          onClick={() => handleDrillPick(opt)}
+                        >
+                          {getCardPrimaryMeaning(opt)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleDrillTranslate} className="stack-md">
+                  <div className="learn-prompt-box">
+                    <span className="small-text muted-text">Dịch sang tiếng Anh:</span>
+                    <div className="learn-meaning">{getCardPrimaryMeaning(activeDrill.card)}</div>
+                  </div>
+                  <div className="inline-input-row">
+                    <input
+                      placeholder="Nhập từ tiếng Anh..."
+                      value={drillTyped}
+                      disabled={drillStatus !== 'idle'}
+                      onChange={(e) => setDrillTyped(e.target.value)}
+                      autoFocus
+                    />
+                    {drillStatus === 'idle' && (
+                      <button type="submit" className="btn btn-primary">
+                        Kiểm tra
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
 
-      {result !== 'idle' && (
-        <div className="stack-sm">
-          <div className={`feedback-box ${result === 'correct' ? 'is-success' : 'is-error'}`}>
-            {result === 'correct' ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
-            <div>
-              {result === 'correct' ? 'Chính xác! ' : 'Chưa đúng. '}
-              Đáp án: <strong>{currentCard.word}</strong> ({currentCard.meaning}) — Đã cập nhật
-              lịch SRS.
+              {drillStatus !== 'idle' && (
+                <div className="stack-sm">
+                  <div
+                    className={`feedback-box ${
+                      drillStatus === 'correct' ? 'is-success' : 'is-error'
+                    }`}
+                  >
+                    {drillStatus === 'correct' ? (
+                      <CheckCircle2 size={18} />
+                    ) : (
+                      <XCircle size={18} />
+                    )}
+                    <div>
+                      <strong>{activeDrill.card.word}</strong> —{' '}
+                      {getCardPrimaryMeaning(activeDrill.card)}
+                    </div>
+                  </div>
+                  <div className="toolbar-row">
+                    <span />
+                    <button type="button" className="btn btn-primary" onClick={nextDrillCard}>
+                      {drillCursor + 1 >= drillItems.length
+                        ? 'Sang chặng Ngữ pháp'
+                        : 'Từ tiếp theo'}{' '}
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-          <div className="toolbar-row">
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                speakText(currentCard.example || currentCard.word, {
-                  lang: state.settings.ttsLang,
-                })
-              }
-            >
-              <Volume2 size={15} /> Nghe câu ví dụ
-            </button>
-            <button className="btn btn-primary" onClick={nextCard}>
-              Thẻ tiếp theo <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
+          )}
+
+          {currentStage?.id === 'grammar' && (
+            <GrammarReviewMode
+              key={`comb-gram-${scopeKey}`}
+              cards={lockedCards}
+              allPoolCards={lockedPool}
+              scopeKey={scopeKey}
+              isTodayMode={isTodayMode}
+              todayTopicIds={activeTopicIds}
+              onOpenFlashcardForCard={onOpenFlashcardForCard}
+            />
+          )}
+
+          {currentStage?.id === 'dictation' && (
+            <DictationReviewMode
+              key={`comb-dict-${scopeKey}`}
+              cards={lockedCards}
+              scopeKey={scopeKey}
+              isTodayMode={isTodayMode}
+              onOpenFlashcardForCard={onOpenFlashcardForCard}
+            />
+          )}
+
+          {currentStage?.id === 'speaking' && (
+            <SpeakingMode
+              key={`comb-speak-${scopeKey}`}
+              topicId={selectedTopicId}
+              cardsOverride={lockedCards}
+              isTodayMode={isTodayMode}
+            />
+          )}
+
+          {currentStage?.id === 'reading' && (
+            <ReadingClozeReviewMode
+              key={`comb-read-${scopeKey}`}
+              cards={lockedCards}
+              selectedTopicId={selectedTopicId}
+              isTodayMode={isTodayMode}
+              todayTopicIds={activeTopicIds}
+              onOpenFlashcardForCard={onOpenFlashcardForCard}
+            />
+          )}
+
+          {currentStage?.id === 'ielts' && (
+            <IeltsDialogueReviewMode
+              key={`comb-ielts-${scopeKey}`}
+              cards={lockedCards}
+              selectedTopicId={selectedTopicId}
+              isTodayMode={isTodayMode}
+              todayTopicIds={activeTopicIds}
+              onOpenFlashcardForCard={onOpenFlashcardForCard}
+            />
+          )}
+
+          {currentStage?.id === 'test' && (
+            <TestQuizReviewMode
+              key={`comb-test-${scopeKey}`}
+              cards={lockedCards}
+              allPoolCards={lockedPool}
+              scopeKey={scopeKey}
+              isTodayMode={isTodayMode}
+              onOpenFlashcardForCard={onOpenFlashcardForCard}
+            />
+          )}
+        </>
       )}
     </div>
   );

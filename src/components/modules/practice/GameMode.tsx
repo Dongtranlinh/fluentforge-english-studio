@@ -1,15 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import { Gamepad2, RotateCcw, Trophy, Volume2 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { getCardPrimaryMeaning } from '../../../lib/srs';
 import { speakText } from '../../../lib/speech';
+import { VocabCard } from '../../../types';
 
-export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
+interface GameModeProps {
+  topicId: string;
+  cardsOverride?: VocabCard[];
+  distractorPool?: VocabCard[];
+  scopeKey?: string;
+  isTodayMode?: boolean;
+}
+
+export const GameMode: React.FC<GameModeProps> = ({
+  topicId,
+  cardsOverride,
+  distractorPool,
+  isTodayMode = false,
+}) => {
   const { state, reviewCard, logPractice } = useApp();
 
-  const pool = useMemo(() => {
+  // Lock pool on mount so calling reviewCard on answer never scrambles or replaces active questions
+  const [pool] = useState<VocabCard[]>(() => {
+    if (cardsOverride) return cardsOverride;
     const scoped = state.cards.filter((c) => topicId === 'all' || c.topicId === topicId);
     return scoped.length >= 4 ? scoped : state.cards;
-  }, [state.cards, topicId]);
+  });
+
+  const [fallbackDistractors] = useState<VocabCard[]>(() => {
+    if (distractorPool && distractorPool.length >= 4) return distractorPool;
+    return state.cards;
+  });
 
   const [gameType, setGameType] = useState<'quiz' | 'match'>('quiz');
   const [round, setRound] = useState(0);
@@ -25,24 +47,33 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
   const quizQuestion = useMemo(() => {
     if (pool.length === 0) return null;
     const target = pool[round % pool.length];
-    const others = pool
-      .filter((c) => c.id !== target.id)
-      .slice(0, 3);
+    const distractorSource = pool.length >= 4 ? pool : fallbackDistractors;
+    const othersPool = distractorSource.filter((c) => c.id !== target.id);
+    const others: VocabCard[] = [];
+    for (let k = 0; k < Math.min(3, othersPool.length); k += 1) {
+      others.push(othersPool[(round * 3 + k) % othersPool.length]);
+    }
     const options = [target, ...others].sort((a, b) => a.word.localeCompare(b.word));
     return { target, options };
-  }, [pool, round]);
+  }, [pool, fallbackDistractors, round]);
 
   const matchSet = useMemo(() => {
     const slice = pool.slice(0, 6);
     const words = [...slice].sort((a, b) => a.word.localeCompare(b.word));
-    const meanings = [...slice].sort((a, b) => a.meaning.localeCompare(b.meaning));
+    const meanings = [...slice].sort((a, b) =>
+      getCardPrimaryMeaning(a).localeCompare(getCardPrimaryMeaning(b))
+    );
     return { words, meanings, total: slice.length };
   }, [pool]);
 
   if (pool.length < 2) {
     return (
       <div className="card empty-box">
-        <p className="muted-text">Cần ít nhất 2 từ vựng để chơi Test / Game.</p>
+        <p className="muted-text">
+          {isTodayMode
+            ? 'Phiên hôm nay cần ít nhất 2 từ vựng để chơi Test / Game.'
+            : 'Cần ít nhất 2 từ vựng để chơi Test / Game.'}
+        </p>
       </div>
     );
   }
@@ -66,8 +97,8 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
       durationSec: 6,
       mistake: !correct
         ? {
-            target: `${quizQuestion.target.word} (${quizQuestion.target.meaning})`,
-            attempt: chosenCard?.meaning ?? 'Chọn sai nghĩa',
+            target: `${quizQuestion.target.word} (${getCardPrimaryMeaning(quizQuestion.target)})`,
+            attempt: chosenCard ? getCardPrimaryMeaning(chosenCard) : 'Chọn sai nghĩa',
             reason: 'Test nhanh / Trắc nghiệm',
             cardId: quizQuestion.target.id,
             topicId: quizQuestion.target.topicId,
@@ -127,7 +158,9 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
         <div className="stack-md">
           <div className="learn-prompt-box">
             <div className="toolbar-row">
-              <span className="pill pill-soft">{quizQuestion.target.partOfSpeech}</span>
+              {quizQuestion.target.partOfSpeech && (
+                <span className="pill pill-soft">{quizQuestion.target.partOfSpeech}</span>
+              )}
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() =>
@@ -153,8 +186,14 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
                 else if (opt.id === pickedId) cls += ' is-wrong';
               }
               return (
-                <button key={opt.id} className={cls} onClick={() => handleQuizAnswer(opt.id)}>
-                  {opt.meaning}
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={pickedId !== null}
+                  className={cls}
+                  onClick={() => handleQuizAnswer(opt.id)}
+                >
+                  {getCardPrimaryMeaning(opt)}
                 </button>
               );
             })}
@@ -206,7 +245,7 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
                     className={`match-tile ${isDone ? 'is-done' : ''}`}
                     onClick={() => handleMatchMeaning(m.id)}
                   >
-                    {m.meaning}
+                    {getCardPrimaryMeaning(m)}
                   </button>
                 );
               })}

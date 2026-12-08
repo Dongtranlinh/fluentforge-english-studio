@@ -1,6 +1,6 @@
 export function speakText(
   text: string,
-  options: { lang?: 'en-US' | 'en-GB'; rate?: number; onEnd?: () => void } = {}
+  options: { lang?: 'en-US' | 'en-GB'; rate?: number; volume?: number; onEnd?: () => void } = {}
 ): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     options.onEnd?.();
@@ -11,6 +11,7 @@ export function speakText(
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = options.lang ?? 'en-US';
   utterance.rate = options.rate ?? 1;
+  utterance.volume = Math.max(0, Math.min(1, options.volume ?? 1));
 
   const voices = window.speechSynthesis.getVoices();
   const preferred = voices.find((v) => v.lang === utterance.lang) || voices.find((v) => v.lang.startsWith('en'));
@@ -23,10 +24,29 @@ export function speakText(
   window.speechSynthesis.speak(utterance);
 }
 
+export function pauseSpeaking(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.pause();
+  }
+}
+
+export function resumeSpeaking(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.resume();
+  }
+}
+
 export function stopSpeaking(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
+}
+
+export function splitTextIntoSpeechChunks(text: string): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  const raw = cleaned.match(/[^.!?\n]+[.!?\n]+|[^.!?\n]+$/g) ?? [cleaned];
+  return raw.map((s) => s.trim()).filter(Boolean);
 }
 
 interface SpeechRecognitionInstance {

@@ -654,6 +654,165 @@ export function createInitialSeedState(): AppDataState {
         createdAt: now,
       },
     ],
+    translationSentences: [
+      {
+        id: 'ts-1',
+        topicName: 'Họp hành & Thuyết trình',
+        level: 'B2',
+        vi: 'Trước khi bắt đầu dự án, hãy chắc chắn rằng cả nhóm đều hiểu thống nhất về mục tiêu.',
+        en: 'Before starting the project, let us make sure the whole team is on the same page about the goals.',
+        keywords: ['on the same page', 'goals'],
+      },
+      {
+        id: 'ts-2',
+        topicName: 'Họp hành & Thuyết trình',
+        level: 'B2',
+        vi: 'Kiểm thử thủ công đang trở thành điểm nghẽn lớn nhất làm chậm lịch phát hành.',
+        en: 'Manual testing is becoming the biggest bottleneck slowing down our release schedule.',
+        keywords: ['bottleneck', 'release'],
+      },
+      {
+        id: 'ts-3',
+        topicName: 'Văn phòng',
+        level: 'B1',
+        vi: 'Chúng tôi tự động hóa báo cáo tuần để tinh giản quy trình làm việc của nhóm.',
+        en: 'We automated weekly reports to streamline our team workflow.',
+        keywords: ['streamline', 'workflow'],
+      },
+      {
+        id: 'ts-4',
+        topicName: 'Networking',
+        level: 'B2',
+        vi: 'Sáng thứ Sáu tụi mình trao đổi nhanh để cập nhật tiến độ nhé.',
+        en: "Let's touch base on Friday morning to check on progress.",
+        keywords: ['touch base', 'progress'],
+      },
+      {
+        id: 'ts-5',
+        topicName: 'Giáo dục',
+        level: 'B2',
+        vi: 'Luyện tập có chủ đích buộc bạn phải làm việc ngay tại ranh giới năng lực của mình.',
+        en: 'Deliberate practice forces you to work right at the edge of your ability.',
+        keywords: ['deliberate practice', 'ability'],
+      },
+      {
+        id: 'ts-6',
+        topicName: 'Du lịch',
+        level: 'B1',
+        vi: 'Buổi chiều tôi đến một khách sạn nhỏ cùng chiếc vali sau chuyến đi dài mệt mỏi.',
+        en: 'In the afternoon, I arrived at a small hotel with my suitcase after a long, tiring trip.',
+        keywords: ['arrived', 'suitcase', 'trip'],
+      },
+      {
+        id: 'ts-7',
+        topicName: 'Sự kiện & lễ hội',
+        level: 'B1',
+        vi: 'Lễ hội âm nhạc năm nay thu hút hàng nghìn người tham gia từ khắp thành phố.',
+        en: 'This year’s music festival attracted thousands of attendees from across the city.',
+        keywords: ['festival', 'attracted'],
+      },
+    ],
+    translationParagraphs: [
+      {
+        id: 'tp-1',
+        topicName: 'Du lịch',
+        level: 'B1',
+        titleEn: 'The Key and Breakfast',
+        titleVi: 'Chiếc chìa khóa và bữa sáng',
+        enText:
+          'In the afternoon, I arrived at a small hotel with my suitcase. I was very tired because the trip was long. The lobby was quiet, and a friendly receptionist handed me the room key along with a warm smile. She reminded me that breakfast would be served from seven until ten the next morning.',
+        viSample:
+          'Vào buổi chiều, tôi đến một khách sạn nhỏ cùng chiếc vali của mình. Tôi rất mệt vì chuyến đi khá dài. Sảnh khách sạn thật yên tĩnh, và một nhân viên lễ tân thân thiện đã đưa cho tôi chìa khóa phòng kèm nụ cười ấm áp. Cô ấy nhắc tôi rằng bữa sáng sẽ được phục vụ từ bảy giờ đến mười giờ sáng hôm sau.',
+        wordCount: 54,
+        createdAt: now,
+      },
+      {
+        id: 'tp-2',
+        topicName: 'Văn phòng',
+        level: 'B2',
+        titleEn: 'Streamlining Weekly Workflows',
+        titleVi: 'Tinh giản quy trình hàng tuần',
+        enText:
+          'Many teams spend hours writing repetitive status updates every Friday. When manual reporting becomes a bottleneck, productivity drops quickly. By leveraging simple templates and keeping everyone on the same page asynchronously, teams can iterate faster on real user problems.',
+        viSample:
+          'Nhiều nhóm tốn hàng giờ viết các bản cập nhật lặp đi lặp lại mỗi thứ Sáu. Khi việc báo cáo thủ công trở thành điểm nghẽn, năng suất giảm đi nhanh chóng. Bằng cách tận dụng các mẫu đơn giản và giúp mọi người đồng bộ thông tin không đồng thời, các nhóm có thể cải tiến nhanh hơn cho các vấn đề thực tế của người dùng.',
+        wordCount: 41,
+        createdAt: now,
+      },
+      {
+        id: 'tp-3',
+        topicName: 'Giáo dục',
+        level: 'C1',
+        titleEn: 'Why Active Recall Beats Passive Reading',
+        titleVi: 'Vì sao chủ động nhớ lại hiệu quả hơn đọc thụ động',
+        enText:
+          'Reading a chapter twice creates an illusion of mastery, yet long-term memory retention remains surprisingly low. Cognitive research suggests that deliberate practice—forcing yourself to retrieve meanings, speak ideas out loud, and translate nuanced sentences—builds far stronger neural connections.',
+        viSample:
+          'Đọc lại một chương sách hai lần dễ tạo ra ảo giác đã nắm vững kiến thức, nhưng khả năng lưu giữ trí nhớ dài hạn lại thấp đến bất ngờ. Nghiên cứu nhận thức cho thấy luyện tập có chủ đích—tự buộc bản thân truy xuất nghĩa, nói ý tưởng thành tiếng và dịch những câu giàu sắc thái—xây dựng các kết nối thần kinh bền vững hơn nhiều.',
+        wordCount: 40,
+        createdAt: now,
+      },
+    ],
+    completedTranslationIds: [],
+    bilingualArticles: [
+      {
+        id: 'ba-1',
+        sourceName: 'The Guardian',
+        badgeLabel: 'Báo Anh',
+        category: 'Môi trường & Khí hậu',
+        titleEn: 'Why Urban Trees Cool Cities Faster Than Expected',
+        titleVi: 'Vì sao cây xanh đô thị làm mát thành phố nhanh hơn dự đoán',
+        paragraphs: [
+          {
+            en: 'A new study across twelve metropolitan areas reveals that connected tree canopies can lower street-level temperatures by up to four degrees during peak summer afternoons.',
+            vi: 'Một nghiên cứu mới tại mười hai khu đô thị lớn cho thấy những tán cây liên kết có thể giảm nhiệt độ mặt đường tới bốn độ C vào các buổi chiều hè đỉnh điểm.',
+          },
+          {
+            en: 'Urban planners emphasize that planting isolated trees is rarely feasible for long-term cooling; instead, cities must leverage shaded corridors along walking routes.',
+            vi: 'Các nhà quy hoạch đô thị nhấn mạnh rằng trồng cây đơn lẻ hiếm khi khả thi cho việc làm mát lâu dài; thay vào đó, thành phố cần tận dụng các hành lang rợp bóng dọc tuyến đi bộ.',
+          },
+        ],
+        createdAt: now,
+      },
+      {
+        id: 'ba-2',
+        sourceName: 'The Conversation',
+        badgeLabel: 'Học thuật',
+        category: 'Văn hoá & Nghệ thuật',
+        titleEn: 'How Reading Fiction Sharpens Everyday Empathy',
+        titleVi: 'Việc đọc tiểu thuyết rèn luyện sự thấu cảm hàng ngày như thế nào',
+        paragraphs: [
+          {
+            en: 'When readers immerse themselves in well-crafted stories, they naturally practice stepping into unfamiliar perspectives and noticing emotional nuance.',
+            vi: 'Khi người đọc đắm mình vào những câu chuyện được xây dựng công phu, họ tự nhiên thực hành bước vào những góc nhìn xa lạ và nhận ra các sắc thái cảm xúc tinh tế.',
+          },
+          {
+            en: 'Psychologists note that discussing subtle character motives afterward makes those social insights far easier to retain in real-life conversations.',
+            vi: 'Các nhà tâm lý học lưu ý rằng việc thảo luận lại động cơ tinh tế của nhân vật sau khi đọc giúp những hiểu biết xã hội ấy dễ lưu giữ hơn nhiều trong giao tiếp đời thực.',
+          },
+        ],
+        createdAt: now,
+      },
+      {
+        id: 'ba-3',
+        sourceName: 'The Atlantic',
+        badgeLabel: 'Tạp chí',
+        category: 'Sức khoẻ & Tập trung',
+        titleEn: 'The Quiet Power of Ten-Minute Walks Without Screens',
+        titleVi: 'Sức mạnh thầm lặng của mười phút đi bộ không màn hình',
+        paragraphs: [
+          {
+            en: 'Constant notifications fragment cognitive attention long after we put our phones away. Even brief, screen-free walks help restore mental clarity.',
+            vi: 'Thông báo liên tục làm phân mảnh sự chú ý nhận thức rất lâu sau khi ta đặt điện thoại xuống. Ngay cả những buổi đi bộ ngắn không màn hình cũng giúp khôi phục sự minh mẫn tinh thần.',
+          },
+          {
+            en: 'Instead of filling every quiet gap with audio feeds, giving the brain room to wander helps consolidate complex ideas learned earlier in the day.',
+            vi: 'Thay vì lấp đầy mọi khoảng lặng bằng âm thanh, việc cho não không gian thả lỏng giúp củng cố những ý tưởng phức tạp đã học trước đó trong ngày.',
+          },
+        ],
+        createdAt: now,
+      },
+    ],
     thinkingSessions: [
       {
         id: 'session-deep-focus',

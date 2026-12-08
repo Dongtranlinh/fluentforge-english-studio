@@ -37,7 +37,7 @@ export interface TopicRowSummary {
 }
 
 export interface SkillPerformance {
-  mode: PracticeSubTab | 'thinking';
+  mode: PracticeSubTab | 'thinking' | 'translation';
   label: string;
   accuracy: number | null;
   attempts: number;
@@ -49,24 +49,27 @@ export interface RepeatedMistakeItem {
   target: string;
   attempt: string;
   reason: string;
-  mode: PracticeSubTab | 'thinking' | 'flashcard';
+  mode: PracticeSubTab | 'thinking' | 'translation' | 'flashcard';
   topicId?: string;
   count: number;
   lastSeenAt: string;
 }
 
-const SKILL_LABELS: Record<PracticeSubTab | 'thinking', string> = {
-  learn: 'Học chủ động',
+const SKILL_LABELS: Record<PracticeSubTab | 'thinking' | 'translation', string> = {
+  learn: 'Kết hợp / Ghi nhớ',
   speaking: 'Speaking',
   conversation: 'Hội thoại',
   grammar: 'Ngữ pháp',
   reading: 'Đọc hiểu',
   game: 'Test / Game',
   dictation: 'Nghe Chép',
+  translation: 'Luyện dịch',
   thinking: 'Luyện tư duy',
 };
 
-export function getSkillLabel(mode: PracticeSubTab | 'thinking' | 'flashcard'): string {
+export function getSkillLabel(
+  mode: PracticeSubTab | 'thinking' | 'translation' | 'flashcard'
+): string {
   if (mode === 'flashcard') return 'Ôn thẻ SRS';
   return SKILL_LABELS[mode];
 }
@@ -285,14 +288,14 @@ export function buildDeliberateInsights(
   weakestSkills: SkillPerformance[];
   repeatedMistakes: RepeatedMistakeItem[];
   recommendedAction: {
-    mode: PracticeSubTab | 'thinking';
+    mode: PracticeSubTab | 'thinking' | 'translation';
     title: string;
     detail: string;
     topicId?: string;
   };
 } {
   const { logs, topics } = getScopedData(state, courseId);
-  const modes: (PracticeSubTab | 'thinking')[] = [
+  const modes: (PracticeSubTab | 'thinking' | 'translation')[] = [
     'learn',
     'speaking',
     'conversation',
@@ -300,6 +303,7 @@ export function buildDeliberateInsights(
     'reading',
     'game',
     'dictation',
+    'translation',
     'thinking',
   ];
 

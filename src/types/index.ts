@@ -156,7 +156,43 @@ export type PracticeMode =
   | 'reading'
   | 'game'
   | 'dictation'
+  | 'translation'
   | 'thinking';
+
+export interface TranslationSentenceItem {
+  id: string;
+  topicName: string;
+  level: 'A2' | 'B1' | 'B2' | 'C1';
+  vi: string;
+  en: string;
+  keywords: string[];
+}
+
+export interface TranslationParagraphItem {
+  id: string;
+  topicName: string;
+  level: 'A2' | 'B1' | 'B2' | 'C1';
+  titleEn: string;
+  titleVi: string;
+  enText: string;
+  viSample: string;
+  wordCount: number;
+  isCustom?: boolean;
+  createdAt: string;
+}
+
+export interface BilingualArticleItem {
+  id: string;
+  sourceName: string;
+  badgeLabel: string;
+  category: string;
+  titleEn: string;
+  titleVi: string;
+  sourceUrl?: string;
+  paragraphs: { en: string; vi: string }[];
+  isCustom?: boolean;
+  createdAt: string;
+}
 
 export interface MistakeDetail {
   target: string;
@@ -202,6 +238,10 @@ export interface AppDataState {
   ieltsDialogues: IeltsDialogueItem[];
   customClozeItems: CustomClozeItem[];
   dictationItems: DictationItem[];
+  translationSentences: TranslationSentenceItem[];
+  translationParagraphs: TranslationParagraphItem[];
+  completedTranslationIds: string[];
+  bilingualArticles: BilingualArticleItem[];
   thinkingSessions: ThinkingSession[];
   practiceLogs: PracticeLog[];
   settings: UserSettings;
@@ -209,10 +249,11 @@ export interface AppDataState {
 }
 
 export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'library' | 'settings';
-export type PracticeMainTab = 'skills' | 'thinking';
+export type PracticeMainTab = 'translation' | 'thinking';
 export type ReviewSubMode =
   | 'flashcard'
   | 'combined'
+  | 'speaking'
   | 'ielts-dialogue'
   | 'grammar'
   | 'reading-cloze'

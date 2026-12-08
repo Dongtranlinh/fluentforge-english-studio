@@ -8,6 +8,7 @@ import {
   Layers,
   ListFilter,
   MessageSquare,
+  Mic,
   PenTool,
   RotateCw,
   Shuffle,
@@ -24,14 +25,16 @@ import { GrammarReviewMode } from './review/GrammarReviewMode';
 import { ReadingClozeReviewMode } from './review/ReadingClozeReviewMode';
 import { TestQuizReviewMode } from './review/TestQuizReviewMode';
 import { DictationReviewMode } from './review/DictationReviewMode';
+import { SpeakingMode } from './practice/SpeakingMode';
 
 const REVIEW_MODES: { id: ReviewSubMode; label: string; icon: React.ReactNode }[] = [
   { id: 'flashcard', label: 'Flashcard (SRS)', icon: <Layers size={15} /> },
   { id: 'combined', label: 'Kết hợp', icon: <Shuffle size={15} /> },
-  { id: 'ielts-dialogue', label: 'Hội thoại (IELTS)', icon: <MessageSquare size={15} /> },
+  { id: 'speaking', label: 'Speaking', icon: <Mic size={15} /> },
+  { id: 'ielts-dialogue', label: 'Hội thoại', icon: <MessageSquare size={15} /> },
   { id: 'grammar', label: 'Ngữ pháp', icon: <PenTool size={15} /> },
   { id: 'reading-cloze', label: 'Đọc hiểu', icon: <BookOpen size={15} /> },
-  { id: 'test', label: 'Test', icon: <CheckSquare size={15} /> },
+  { id: 'test', label: 'Test / Game', icon: <CheckSquare size={15} /> },
   { id: 'dictation', label: 'Nghe Chép', icon: <Headphones size={15} /> },
 ];
 
@@ -43,11 +46,12 @@ export const TopicsFlashcardTab: React.FC = () => {
     setSelectedTopicId,
     flashcardMode,
     setFlashcardMode,
+    reviewSubMode,
+    setReviewSubMode,
     reviewCard,
     setActiveTab,
   } = useApp();
 
-  const [reviewMode, setReviewMode] = useState<ReviewSubMode>('flashcard');
   const [studyScope, setStudyScope] = useState<'due' | 'all'>('due');
   const [isFlipped, setIsFlipped] = useState(false);
   const [cardCursor, setCardCursor] = useState(0);
@@ -125,7 +129,7 @@ export const TopicsFlashcardTab: React.FC = () => {
     setStudyScope('all');
     setCardCursor(0);
     setIsFlipped(false);
-    setReviewMode('flashcard');
+    setReviewSubMode('flashcard');
   };
 
   return (
@@ -183,13 +187,13 @@ export const TopicsFlashcardTab: React.FC = () => {
         </button>
       </div>
 
-      {/* 7 Connected Study Modes (Flashcard core + 6 diverse practice modes) */}
+      {/* 8 Connected Study Modes (Flashcard core + diverse practice modes) */}
       <div className="subtab-strip" role="tablist" aria-label="Chế độ ôn thẻ">
         {REVIEW_MODES.map((m) => (
           <button
             key={m.id}
-            className={`subtab-btn ${reviewMode === m.id ? 'active' : ''}`}
-            onClick={() => setReviewMode(m.id)}
+            className={`subtab-btn ${reviewSubMode === m.id ? 'active' : ''}`}
+            onClick={() => setReviewSubMode(m.id)}
           >
             {m.icon}
             <span>{m.label}</span>
@@ -197,7 +201,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         ))}
       </div>
 
-      {reviewMode === 'flashcard' && (
+      {reviewSubMode === 'flashcard' && (
         <div className="flashcard-stage">
           <div className="study-scope-bar">
             {flashcardMode === 'topic' ? (
@@ -258,7 +262,7 @@ export const TopicsFlashcardTab: React.FC = () => {
                 >
                   Ôn tự do tất cả thẻ
                 </button>
-                <button className="btn btn-primary" onClick={() => setReviewMode('combined')}>
+                <button className="btn btn-primary" onClick={() => setReviewSubMode('combined')}>
                   Chuyển sang Kết hợp
                 </button>
               </div>
@@ -382,7 +386,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         </div>
       )}
 
-      {reviewMode === 'combined' && (
+      {reviewSubMode === 'combined' && (
         <CombinedReviewMode
           cards={connectedDeck}
           allPoolCards={scopedAllCards}
@@ -390,7 +394,9 @@ export const TopicsFlashcardTab: React.FC = () => {
         />
       )}
 
-      {reviewMode === 'ielts-dialogue' && (
+      {reviewSubMode === 'speaking' && <SpeakingMode topicId={effectiveTopicId} />}
+
+      {reviewSubMode === 'ielts-dialogue' && (
         <IeltsDialogueReviewMode
           cards={connectedDeck}
           selectedTopicId={effectiveTopicId}
@@ -398,7 +404,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         />
       )}
 
-      {reviewMode === 'grammar' && (
+      {reviewSubMode === 'grammar' && (
         <GrammarReviewMode
           cards={connectedDeck}
           allPoolCards={scopedAllCards}
@@ -406,7 +412,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         />
       )}
 
-      {reviewMode === 'reading-cloze' && (
+      {reviewSubMode === 'reading-cloze' && (
         <ReadingClozeReviewMode
           cards={connectedDeck}
           selectedTopicId={effectiveTopicId}
@@ -414,7 +420,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         />
       )}
 
-      {reviewMode === 'test' && (
+      {reviewSubMode === 'test' && (
         <TestQuizReviewMode
           cards={connectedDeck}
           allPoolCards={scopedAllCards}
@@ -422,7 +428,7 @@ export const TopicsFlashcardTab: React.FC = () => {
         />
       )}
 
-      {reviewMode === 'dictation' && (
+      {reviewSubMode === 'dictation' && (
         <DictationReviewMode
           cards={connectedDeck}
           onOpenFlashcardForCard={jumpToFlashcardTopic}

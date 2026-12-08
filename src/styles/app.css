@@ -1546,6 +1546,103 @@
   color: var(--teal);
 }
 
+/* Luyện dịch ("Đọc & dịch." studio matching reference) */
+.translation-hero-banner {
+  background: linear-gradient(135deg, var(--teal-soft), var(--surface-subtle));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.5rem;
+}
+
+.trans-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.trans-topic-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.trans-topic-tile:hover {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+}
+.trans-topic-tile strong {
+  display: block;
+  font-size: 0.86rem;
+}
+.trans-topic-tile span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.featured-para-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.bilingual-article-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  text-align: left;
+  min-height: 155px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+.bilingual-article-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.article-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.bilingual-pair-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bilingual-en {
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  line-height: 1.65;
+}
+
+.bilingual-vi {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  border-top: 1px dashed var(--border);
+  padding-top: 0.45rem;
+}
+
 .reading-body {
   font-family: var(--font-serif);
   font-size: 1.12rem;
@@ -1765,7 +1862,8 @@
   .thinking-workspace,
   .grid-2,
   .grid-3,
-  .grid-vocab-capture {
+  .grid-vocab-capture,
+  .trans-topic-grid {
     grid-template-columns: 1fr;
   }
 }

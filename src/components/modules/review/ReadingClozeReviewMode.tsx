@@ -14,6 +14,7 @@ import {
 import { useApp } from '../../../context/AppContext';
 import { normalizeEnglishText, speakText } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
+import { ReadingMode } from '../practice/ReadingMode';
 
 interface ReadingClozeReviewModeProps {
   cards: VocabCard[];
@@ -67,6 +68,7 @@ export const ReadingClozeReviewMode: React.FC<ReadingClozeReviewModeProps> = ({
   }, [state.customClozeItems, selectedTopicId]);
 
   const [selectedId, setSelectedId] = useState<string>(items[0]?.id ?? '');
+  const [readingTab, setReadingTab] = useState<'cloze' | 'passage-mcq'>('cloze');
   const [showBuilder, setShowBuilder] = useState(false);
 
   // Practice state
@@ -176,6 +178,26 @@ export const ReadingClozeReviewMode: React.FC<ReadingClozeReviewModeProps> = ({
 
   return (
     <div className="stack-md">
+      <div className="toolbar-row">
+        <div className="segmented">
+          <button
+            className={readingTab === 'cloze' ? 'active' : ''}
+            onClick={() => setReadingTab('cloze')}
+          >
+            Tự thiết kế &amp; Nhớ từ điền vào
+          </button>
+          <button
+            className={readingTab === 'passage-mcq' ? 'active' : ''}
+            onClick={() => setReadingTab('passage-mcq')}
+          >
+            Đọc hiểu trắc nghiệm
+          </button>
+        </div>
+      </div>
+
+      {readingTab === 'passage-mcq' ? (
+        <ReadingMode topicId={selectedTopicId} />
+      ) : (
       <div className="card stack-md">
         <div className="card-header">
           <div>
@@ -430,6 +452,7 @@ export const ReadingClozeReviewMode: React.FC<ReadingClozeReviewModeProps> = ({
           <p className="muted-text">Chưa có bài đọc hiểu nào.</p>
         )}
       </div>
+      )}
     </div>
   );
 };

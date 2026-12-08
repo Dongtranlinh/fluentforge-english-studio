@@ -3,6 +3,7 @@ import { BookOpen, CheckCircle2, Layers, Volume2, XCircle } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { speakText } from '../../../lib/speech';
 import { IeltsDialogueItem, IeltsPart, VocabCard } from '../../../types';
+import { ConversationMode } from '../practice/ConversationMode';
 
 interface IeltsDialogueReviewModeProps {
   cards: VocabCard[];
@@ -16,6 +17,7 @@ export const IeltsDialogueReviewMode: React.FC<IeltsDialogueReviewModeProps> = (
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
+  const [viewMode, setViewMode] = useState<'ielts' | 'roleplay'>('ielts');
   const [selectedPart, setSelectedPart] = useState<IeltsPart>(1);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [activeWord, setActiveWord] = useState<string | null>(null);
@@ -167,7 +169,28 @@ export const IeltsDialogueReviewMode: React.FC<IeltsDialogueReviewModeProps> = (
   };
 
   return (
-    <div className="card stack-md">
+    <div className="stack-md">
+      <div className="toolbar-row">
+        <div className="segmented">
+          <button
+            className={viewMode === 'ielts' ? 'active' : ''}
+            onClick={() => setViewMode('ielts')}
+          >
+            Hội thoại IELTS (Part 1, 2, 3)
+          </button>
+          <button
+            className={viewMode === 'roleplay' ? 'active' : ''}
+            onClick={() => setViewMode('roleplay')}
+          >
+            Kịch bản &amp; Roleplay AI
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'roleplay' ? (
+        <ConversationMode topicId={selectedTopicId} />
+      ) : (
+        <div className="card stack-md">
       <div className="card-header">
         <div>
           <span className="pill pill-blue">
@@ -294,6 +317,8 @@ export const IeltsDialogueReviewMode: React.FC<IeltsDialogueReviewModeProps> = (
           );
         })}
       </div>
+        </div>
+      )}
     </div>
   );
 };

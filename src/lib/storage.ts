@@ -43,6 +43,18 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
       ? candidate.customClozeItems
       : seed.customClozeItems,
     dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
+    translationSentences: Array.isArray(candidate.translationSentences)
+      ? candidate.translationSentences
+      : seed.translationSentences,
+    translationParagraphs: Array.isArray(candidate.translationParagraphs)
+      ? candidate.translationParagraphs
+      : seed.translationParagraphs,
+    completedTranslationIds: Array.isArray(candidate.completedTranslationIds)
+      ? candidate.completedTranslationIds
+      : [],
+    bilingualArticles: Array.isArray(candidate.bilingualArticles)
+      ? candidate.bilingualArticles
+      : seed.bilingualArticles,
     settings: {
       ...seed.settings,
       ...(candidate.settings ?? {}),

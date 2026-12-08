@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { User } from '@supabase/supabase-js';
 import {
   AppDataState,
+  BilingualArticleItem,
   Course,
   CustomClozeItem,
   MainTab,
@@ -11,10 +12,12 @@ import {
   PracticeMainTab,
   PracticeMode,
   PracticeSubTab,
+  ReviewSubMode,
   SrsQuality,
   ThinkingSession,
   ThinkingSourceType,
   Topic,
+  TranslationParagraphItem,
   UserSettings,
   VocabCard,
 } from '../types';
@@ -56,13 +59,15 @@ interface AppContextValue {
   setSelectedTopicId: (id: string) => void;
   flashcardMode: 'today' | 'topic';
   setFlashcardMode: (mode: 'today' | 'topic') => void;
+  reviewSubMode: ReviewSubMode;
+  setReviewSubMode: (mode: ReviewSubMode) => void;
   practiceMainTab: PracticeMainTab;
   setPracticeMainTab: (tab: PracticeMainTab) => void;
   practiceSubTab: PracticeSubTab;
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   startTodaySession: () => void;
   openTopicReview: (topicId: string) => void;
-  openPracticeSkill: (subTab: PracticeSubTab | 'thinking', topicId?: string) => void;
+  openPracticeSkill: (subTab: PracticeSubTab | 'thinking' | 'translation', topicId?: string) => void;
   user: User | null;
   isSupabaseConfigured: boolean;
   syncStatus: SyncStatus;
@@ -114,6 +119,25 @@ interface AppContextValue {
     templateText: string;
   }) => CustomClozeItem;
   deleteCustomClozeItem: (id: string) => void;
+  addCustomTranslationParagraph: (input: {
+    topicName: string;
+    level: 'A2' | 'B1' | 'B2' | 'C1';
+    titleEn: string;
+    titleVi: string;
+    enText: string;
+    viSample: string;
+  }) => TranslationParagraphItem;
+  deleteCustomTranslationParagraph: (id: string) => void;
+  markTranslationCompleted: (id: string) => void;
+  addBilingualArticle: (input: {
+    sourceName: string;
+    category: string;
+    titleEn: string;
+    titleVi: string;
+    sourceUrl?: string;
+    paragraphs: { en: string; vi: string }[];
+  }) => BilingualArticleItem;
+  deleteBilingualArticle: (id: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   exportBackup: () => void;
   importBackup: (rawJson: string) => void;
@@ -134,7 +158,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
   const [flashcardMode, setFlashcardMode] = useState<'today' | 'topic'>('today');
-  const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('skills');
+  const [reviewSubMode, setReviewSubMode] = useState<ReviewSubMode>('flashcard');
+  const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('translation');
   const [practiceSubTab, setPracticeSubTab] = useState<PracticeSubTab>('learn');
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
@@ -648,6 +673,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const addCustomTranslationParagraph = useCallback(
+    (input: {
+      topicName: string;
+      level: 'A2' | 'B1' | 'B2' | 'C1';
+      titleEn: string;
+      titleVi: string;
+      enText: string;
+      viSample: string;
+    }) => {
+      const now = new Date().toISOString();
+      const item: TranslationParagraphItem = {
+        id: makeId('tp-custom'),
+        topicName: input.topicName.trim() || 'Tự tạo',
+        level: input.level,
+        titleEn: input.titleEn.trim(),
+        titleVi: input.titleVi.trim() || input.titleEn.trim(),
+        enText: input.enText.trim(),
+        viSample: input.viSample.trim(),
+        wordCount: input.enText.trim().split(/\s+/).filter(Boolean).length,
+        isCustom: true,
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        translationParagraphs: [item, ...prev.translationParagraphs],
+        updatedAt: now,
+      }));
+      return item;
+    },
+    []
+  );
+
+  const deleteCustomTranslationParagraph = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      translationParagraphs: prev.translationParagraphs.filter((p) => p.id !== id),
+      completedTranslationIds: prev.completedTranslationIds.filter((cid) => cid !== id),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const markTranslationCompleted = useCallback((id: string) => {
+    setState((prev) => {
+      if (prev.completedTranslationIds.includes(id)) return prev;
+      return {
+        ...prev,
+        completedTranslationIds: [...prev.completedTranslationIds, id],
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
+  const addBilingualArticle = useCallback(
+    (input: {
+      sourceName: string;
+      category: string;
+      titleEn: string;
+      titleVi: string;
+      sourceUrl?: string;
+      paragraphs: { en: string; vi: string }[];
+    }) => {
+      const now = new Date().toISOString();
+      const article: BilingualArticleItem = {
+        id: makeId('ba-custom'),
+        sourceName: input.sourceName.trim() || 'Bài báo cá nhân',
+        badgeLabel: 'Tự lưu',
+        category: input.category.trim() || 'Tổng hợp',
+        titleEn: input.titleEn.trim(),
+        titleVi: input.titleVi.trim() || input.titleEn.trim(),
+        sourceUrl: input.sourceUrl?.trim(),
+        paragraphs: input.paragraphs,
+        isCustom: true,
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        bilingualArticles: [article, ...prev.bilingualArticles],
+        updatedAt: now,
+      }));
+      return article;
+    },
+    []
+  );
+
+  const deleteBilingualArticle = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      bilingualArticles: prev.bilingualArticles.filter((a) => a.id !== id),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setState((prev) => ({
       ...prev,
@@ -667,26 +784,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const startTodaySession = useCallback(() => {
     setFlashcardMode('today');
+    setReviewSubMode('flashcard');
     setSelectedTopicId('all');
     setActiveTab('flashcards');
   }, []);
 
   const openTopicReview = useCallback((topicId: string) => {
     setFlashcardMode('topic');
+    setReviewSubMode('flashcard');
     setSelectedTopicId(topicId);
     setActiveTab('flashcards');
   }, []);
 
   const openPracticeSkill = useCallback(
-    (target: PracticeSubTab | 'thinking', topicId?: string) => {
+    (target: PracticeSubTab | 'thinking' | 'translation', topicId?: string) => {
       if (topicId) setSelectedTopicId(topicId);
-      if (target === 'thinking') {
-        setPracticeMainTab('thinking');
-      } else {
-        setPracticeMainTab('skills');
-        setPracticeSubTab(target);
+      if (target === 'thinking' || target === 'translation') {
+        setPracticeMainTab(target);
+        setActiveTab('practice');
+        return;
       }
-      setActiveTab('practice');
+
+      // Route 7 skills cleanly into Ôn thẻ
+      const modeMap: Record<PracticeSubTab, ReviewSubMode> = {
+        learn: 'combined',
+        speaking: 'speaking',
+        conversation: 'ielts-dialogue',
+        grammar: 'grammar',
+        reading: 'reading-cloze',
+        game: 'test',
+        dictation: 'dictation',
+      };
+      setFlashcardMode('topic');
+      setReviewSubMode(modeMap[target]);
+      setActiveTab('flashcards');
     },
     []
   );
@@ -709,6 +840,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedTopicId,
     flashcardMode,
     setFlashcardMode,
+    reviewSubMode,
+    setReviewSubMode,
     practiceMainTab,
     setPracticeMainTab,
     practiceSubTab,
@@ -735,6 +868,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deleteThinkingSession,
     addCustomClozeItem,
     deleteCustomClozeItem,
+    addCustomTranslationParagraph,
+    deleteCustomTranslationParagraph,
+    markTranslationCompleted,
+    addBilingualArticle,
+    deleteBilingualArticle,
     updateSettings,
     exportBackup,
     importBackup,

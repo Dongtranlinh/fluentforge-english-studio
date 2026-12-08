@@ -83,3 +83,62 @@ Provide concise, actionable feedback in Vietnamese + English examples with these
 
   return callGeminiPrompt(params.apiKey, prompt);
 }
+
+export async function evaluateTranslation(params: {
+  apiKey: string;
+  direction: 'vi-en' | 'en-vi';
+  sourceText: string;
+  referenceText: string;
+  userTranslation: string;
+}): Promise<string> {
+  const dirLabel =
+    params.direction === 'vi-en' ? 'Vietnamese to English' : 'English to Vietnamese';
+
+  const prompt = `You are a bilingual English-Vietnamese translation coach.
+Task: Grade the learner's ${dirLabel} translation.
+
+Source text:
+"${params.sourceText}"
+
+Reference translation (for comparison, accept other natural correct phrasings):
+"${params.referenceText}"
+
+Learner's translation:
+"${params.userTranslation}"
+
+Respond concisely in Vietnamese with 4 bullet sections:
+1. **Điểm ước lượng**: X/10
+2. **Độ chính xác ý nghĩa**: nhận xét ngắn những chỗ dịch đúng hoặc thiếu/sai ý
+3. **Ngữ pháp & cách dùng từ**: sửa cụ thể lỗi sai (nếu có) và gợi ý từ/cụm tự nhiên hơn
+4. **Bản dịch mượt gợi ý**: 1 bản dịch chuẩn tự nhiên.`;
+
+  return callGeminiPrompt(params.apiKey, prompt);
+}
+
+export async function generateTranslationPassage(params: {
+  apiKey: string;
+  topicName: string;
+  level: string;
+}): Promise<{ titleEn: string; titleVi: string; enText: string; viSample: string }> {
+  const prompt = `Create a short natural English reading paragraph (around 70-100 words) for Vietnamese learners at CEFR level ${params.level} on the topic "${params.topicName}".
+Return ONLY valid JSON without markdown code fences in this exact shape:
+{"titleEn":"...","titleVi":"...","enText":"...","viSample":"..."}`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt);
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned) as {
+    titleEn?: string;
+    titleVi?: string;
+    enText?: string;
+    viSample?: string;
+  };
+  if (!parsed.enText || !parsed.viSample) {
+    throw new Error('Phản hồi AI không đúng định dạng bài dịch.');
+  }
+  return {
+    titleEn: parsed.titleEn ?? params.topicName,
+    titleVi: parsed.titleVi ?? params.topicName,
+    enText: parsed.enText,
+    viSample: parsed.viSample,
+  };
+}

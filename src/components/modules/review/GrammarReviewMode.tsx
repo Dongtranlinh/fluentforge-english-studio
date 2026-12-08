@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Layers, Volume2, XCircle } from 'lucide-react
 import { useApp } from '../../../context/AppContext';
 import { normalizeEnglishText, speakText } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
+import { GrammarMode } from '../practice/GrammarMode';
 
 interface GrammarReviewModeProps {
   cards: VocabCard[];
@@ -16,9 +17,9 @@ export const GrammarReviewMode: React.FC<GrammarReviewModeProps> = ({
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
-  const [subMode, setSubMode] = useState<'sentence-fill' | 'translate-vi-en' | 'translate-en-vi'>(
-    'sentence-fill'
-  );
+  const [subMode, setSubMode] = useState<
+    'sentence-fill' | 'translate-vi-en' | 'translate-en-vi' | 'lessons'
+  >('sentence-fill');
   const [cursor, setCursor] = useState(0);
   const [typed, setTyped] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -152,10 +153,20 @@ export const GrammarReviewMode: React.FC<GrammarReviewModeProps> = ({
           >
             Dịch Anh → Việt
           </button>
+          <button
+            className={subMode === 'lessons' ? 'active' : ''}
+            onClick={() => setSubMode('lessons')}
+          >
+            Bài học &amp; Quiz
+          </button>
         </div>
       </div>
 
-      <div className="toolbar-row">
+      {subMode === 'lessons' ? (
+        <GrammarMode topicId={card.topicId} />
+      ) : (
+        <>
+          <div className="toolbar-row">
         <span className="pill">
           Câu {(cursor % activeCards.length) + 1} / {activeCards.length}
         </span>
@@ -283,6 +294,8 @@ export const GrammarReviewMode: React.FC<GrammarReviewModeProps> = ({
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

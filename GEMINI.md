@@ -26,8 +26,9 @@ Tài liệu này giúp Antigravity (và bạn) luôn nắm đúng kiến trúc d
 - `src/context/AppContext.tsx`: State trung tâm, điều hướng 5 mục (**Tổng quan · Ôn thẻ · Luyện tập · Thư viện · Cài đặt**), đồng bộ giữa **Luyện tư duy** và **Thư viện**
 - `src/components/modules/`:
   - `DashboardTab.tsx` + `dashboard/MonthlyCalendarCard.tsx` + `dashboard/TopicsStatusTable.tsx`: Tổng quan 5 vùng (Hôm nay, 4 chỉ số, Lịch tháng, Bảng chủ đề, Luyện tập có chủ đích)
-  - `TopicsFlashcardTab.tsx`: Mục **Ôn thẻ** SRS (Phiên hôm nay & theo chủ đề)
-  - `PracticeHubTab.tsx`: Mục **Luyện tập** gộp 2 tab (**Luyện 7 kỹ năng** & **Luyện tư duy Deliberate Practice**)
+  - `TopicsFlashcardTab.tsx` + `review/*`: Mục **Ôn thẻ** (Flashcard SRS trung tâm + Kết hợp, Speaking, Hội thoại IELTS/AI, Ngữ pháp, Đọc hiểu Cloze/MCQ, Test/Game, Nghe Chép)
+  - `PracticeHubTab.tsx`: Mục **Luyện tập** gồm 2 tab (**Luyện dịch Đọc & dịch** & **Luyện tư duy Deliberate Practice**)
+  - `TranslationStudioTab.tsx`: Tab **Luyện dịch** (Dịch từng câu, Dịch đoạn văn, Đọc & dịch báo song ngữ, Bài học của tôi)
   - `LibraryTab.tsx`: Mục **Thư viện** (Course, Chủ đề, Thêm & Nhập hàng loạt thẻ)
   - `ThinkingStudioTab.tsx`: Nạp Podcast/Bài báo/Video -> Note từ mới (tạo Topic riêng) -> Speak Out Loud -> Rewrite
 - `src/components/settings/SettingsBackupTab.tsx`: Mục **Cài đặt** (Supabase, Xuất/Nhập JSON, Giới hạn thẻ mới mỗi ngày, TTS, Gemini API Key)

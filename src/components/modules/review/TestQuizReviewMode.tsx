@@ -3,6 +3,7 @@ import { CheckCircle2, Layers, RotateCcw, Trophy, Volume2, XCircle } from 'lucid
 import { useApp } from '../../../context/AppContext';
 import { speakText } from '../../../lib/speech';
 import { VocabCard } from '../../../types';
+import { GameMode } from '../practice/GameMode';
 
 interface TestQuizReviewModeProps {
   cards: VocabCard[];
@@ -16,6 +17,7 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
   onOpenFlashcardForCard,
 }) => {
   const { state, reviewCard, logPractice } = useApp();
+  const [testTab, setTestTab] = useState<'test' | 'match'>('test');
   const [questionLimit, setQuestionLimit] = useState<number>(5);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -87,7 +89,25 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
   const correctTotal = quizItems.filter((q) => picks[q.card.id] === q.card.id).length;
 
   return (
-    <div className="card stack-md">
+    <div className="stack-md">
+      <div className="toolbar-row">
+        <div className="segmented">
+          <button className={testTab === 'test' ? 'active' : ''} onClick={() => setTestTab('test')}>
+            Bài Test trắc nghiệm
+          </button>
+          <button
+            className={testTab === 'match' ? 'active' : ''}
+            onClick={() => setTestTab('match')}
+          >
+            Game Ghép cặp &amp; Phản xạ
+          </button>
+        </div>
+      </div>
+
+      {testTab === 'match' ? (
+        <GameMode topicId={cards[0]?.topicId ?? 'all'} />
+      ) : (
+        <div className="card stack-md">
       <div className="card-header">
         <div>
           <h3>Bài Test trắc nghiệm tổng hợp</h3>
@@ -219,6 +239,8 @@ export const TestQuizReviewMode: React.FC<TestQuizReviewModeProps> = ({
           >
             Nộp bài Test ({Object.keys(picks).length}/{quizItems.length} câu đã chọn)
           </button>
+        </div>
+      )}
         </div>
       )}
     </div>

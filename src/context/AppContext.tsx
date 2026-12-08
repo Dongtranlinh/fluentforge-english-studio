@@ -210,9 +210,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         error: null,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Lỗi đồng bộ Supabase';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Lỗi đồng bộ Supabase';
       setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
-      throw err;
+      throw new Error(msg);
     }
   }, [supabase, user, state]);
 

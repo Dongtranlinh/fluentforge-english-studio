@@ -82,6 +82,21 @@ export function parseImportedBackupJson(rawText: string): AppDataState {
   };
 }
 
+function toSupabaseError(err: { message?: string; code?: string; hint?: string }): Error {
+  const msg = err.message || 'Lỗi không xác định từ Supabase';
+  if (
+    msg.includes('user_workspaces') ||
+    msg.includes('schema cache') ||
+    err.code === '42P01' ||
+    err.code === 'PGRST205'
+  ) {
+    return new Error(
+      `Chưa tìm thấy bảng dữ liệu trên Supabase (${msg}). Hãy mở Supabase → SQL Editor → chạy toàn bộ file supabase/schema.sql.`
+    );
+  }
+  return new Error(err.hint ? `${msg} (${err.hint})` : msg);
+}
+
 /**
  * Syncs full user workspace state with Supabase (`user_workspaces` table).
  * Also mirrors topics, vocab_cards, and thinking_sessions into relational tables for SQL querying.
@@ -97,7 +112,7 @@ export async function pullStateFromSupabase(
     .maybeSingle();
 
   if (error) {
-    throw error;
+    throw toSupabaseError(error);
   }
 
   if (!data?.state_json) {
@@ -142,7 +157,7 @@ export async function pushStateToSupabase(
     { onConflict: 'user_id' }
   );
   if (workspaceErr) {
-    throw workspaceErr;
+    throw toSupabaseError(workspaceErr);
   }
 
   // Mirror core entities into relational tables so user can inspect/query directly in Supabase Table Editor

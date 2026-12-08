@@ -60,7 +60,13 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
       await syncNow();
       setStatusMessage('Đã đồng bộ lên Supabase thành công!');
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Đồng bộ thất bại.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Đồng bộ thất bại.';
+      setErrorMessage(msg);
     }
   };
 

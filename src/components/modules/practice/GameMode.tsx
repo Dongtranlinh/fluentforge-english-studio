@@ -51,15 +51,29 @@ export const GameMode: React.FC<{ topicId: string }> = ({ topicId }) => {
     if (!quizQuestion || pickedId) return;
     setPickedId(chosenId);
     const correct = chosenId === quizQuestion.target.id;
+    const chosenCard = quizQuestion.options.find((o) => o.id === chosenId);
     if (correct) {
       setScore((s) => s + 10);
       setStreak((st) => st + 1);
-      reviewCard(quizQuestion.target.id, 4);
+      reviewCard(quizQuestion.target.id, 4, 6);
     } else {
       setStreak(0);
-      reviewCard(quizQuestion.target.id, 1);
+      reviewCard(quizQuestion.target.id, 1, 6);
     }
-    logPractice('game', 1, quizQuestion.target.topicId, correct ? 100 : 0);
+    logPractice('game', 1, quizQuestion.target.topicId, correct ? 100 : 0, {
+      cardId: quizQuestion.target.id,
+      isCorrect: correct,
+      durationSec: 6,
+      mistake: !correct
+        ? {
+            target: `${quizQuestion.target.word} (${quizQuestion.target.meaning})`,
+            attempt: chosenCard?.meaning ?? 'Chọn sai nghĩa',
+            reason: 'Test nhanh / Trắc nghiệm',
+            cardId: quizQuestion.target.id,
+            topicId: quizQuestion.target.topicId,
+          }
+        : undefined,
+    });
   };
 
   const handleMatchMeaning = (meaningCardId: string) => {

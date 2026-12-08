@@ -14,6 +14,7 @@ export const LearnMode: React.FC<{ topicId: string }> = ({ topicId }) => {
   const [answer, setAnswer] = useState('');
   const [checked, setChecked] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [showHint, setShowHint] = useState(false);
+  const [startedAt, setStartedAt] = useState(() => Date.now());
 
   const card = cards[index % Math.max(cards.length, 1)];
 
@@ -33,9 +34,23 @@ export const LearnMode: React.FC<{ topicId: string }> = ({ topicId }) => {
     e.preventDefault();
     if (!answer.trim()) return;
     const isCorrect = normalizeEnglishText(answer) === normalizeEnglishText(card.word);
+    const elapsedSec = Math.max(2, Math.round((Date.now() - startedAt) / 1000));
     setChecked(isCorrect ? 'correct' : 'wrong');
-    reviewCard(card.id, isCorrect ? 4 : 1);
-    logPractice('learn', 1, card.topicId, isCorrect ? 100 : 0);
+    reviewCard(card.id, isCorrect ? 4 : 1, elapsedSec);
+    logPractice('learn', 1, card.topicId, isCorrect ? 100 : 0, {
+      cardId: card.id,
+      isCorrect,
+      durationSec: elapsedSec,
+      mistake: !isCorrect
+        ? {
+            target: card.word,
+            attempt: answer.trim(),
+            reason: 'Gõ sai từ Active Recall',
+            cardId: card.id,
+            topicId: card.topicId,
+          }
+        : undefined,
+    });
   };
 
   const handleNext = () => {
@@ -43,6 +58,7 @@ export const LearnMode: React.FC<{ topicId: string }> = ({ topicId }) => {
     setAnswer('');
     setChecked('idle');
     setShowHint(false);
+    setStartedAt(Date.now());
   };
 
   return (

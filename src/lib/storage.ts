@@ -1,8 +1,55 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AppDataState } from '../types';
 import { createInitialSeedState } from '../data/seedData';
+import { getBangkokDateString } from './time';
 
 const STORAGE_KEY = 'fluentforge_english_studio_v1';
+
+export function normalizeAppState(candidate: Partial<AppDataState>): AppDataState {
+  const seed = createInitialSeedState();
+  const courses =
+    Array.isArray(candidate.courses) && candidate.courses.length > 0
+      ? candidate.courses
+      : seed.courses;
+  const fallbackCourseId = courses[0]?.id ?? 'course-english';
+
+  const topics = (Array.isArray(candidate.topics) ? candidate.topics : seed.topics).map((t) => ({
+    ...t,
+    courseId: t.courseId || fallbackCourseId,
+  }));
+
+  const topicCourseMap = new Map(topics.map((t) => [t.id, t.courseId]));
+  const practiceLogs = (
+    Array.isArray(candidate.practiceLogs) ? candidate.practiceLogs : []
+  ).map((log) => ({
+    ...log,
+    date: log.createdAt ? getBangkokDateString(log.createdAt) : log.date,
+    courseId: log.courseId ?? (log.topicId ? topicCourseMap.get(log.topicId) : undefined),
+  }));
+
+  return {
+    ...seed,
+    ...candidate,
+    courses,
+    topics,
+    cards: Array.isArray(candidate.cards) ? candidate.cards : seed.cards,
+    thinkingSessions: Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : [],
+    practiceLogs,
+    conversations: Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations,
+    grammarLessons: Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons,
+    readingPassages: Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages,
+    dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
+    settings: {
+      ...seed.settings,
+      ...(candidate.settings ?? {}),
+      dailyNewLimit:
+        typeof candidate.settings?.dailyNewLimit === 'number' && candidate.settings.dailyNewLimit > 0
+          ? candidate.settings.dailyNewLimit
+          : seed.settings.dailyNewLimit,
+    },
+    updatedAt: candidate.updatedAt ?? new Date().toISOString(),
+  };
+}
 
 export function loadLocalState(): AppDataState {
   try {
@@ -13,15 +60,7 @@ export function loadLocalState(): AppDataState {
       return seed;
     }
     const parsed = JSON.parse(raw) as Partial<AppDataState>;
-    const seed = createInitialSeedState();
-    return {
-      ...seed,
-      ...parsed,
-      settings: {
-        ...seed.settings,
-        ...(parsed.settings ?? {}),
-      },
-    };
+    return normalizeAppState(parsed);
   } catch {
     return createInitialSeedState();
   }
@@ -62,24 +101,10 @@ export function parseImportedBackupJson(rawText: string): AppDataState {
     throw new Error('File JSON không đúng định dạng sao lưu của FluentForge (thiếu topics hoặc cards).');
   }
 
-  const seed = createInitialSeedState();
-  return {
-    ...seed,
+  return normalizeAppState({
     ...candidate,
-    topics: candidate.topics,
-    cards: candidate.cards,
-    thinkingSessions: Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : [],
-    practiceLogs: Array.isArray(candidate.practiceLogs) ? candidate.practiceLogs : [],
-    conversations: Array.isArray(candidate.conversations) ? candidate.conversations : seed.conversations,
-    grammarLessons: Array.isArray(candidate.grammarLessons) ? candidate.grammarLessons : seed.grammarLessons,
-    readingPassages: Array.isArray(candidate.readingPassages) ? candidate.readingPassages : seed.readingPassages,
-    dictationItems: Array.isArray(candidate.dictationItems) ? candidate.dictationItems : seed.dictationItems,
-    settings: {
-      ...seed.settings,
-      ...(candidate.settings ?? {}),
-    },
     updatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 function toSupabaseError(err: { message?: string; code?: string; hint?: string }): Error {
@@ -119,17 +144,11 @@ export async function pullStateFromSupabase(
     return null;
   }
 
-  const seed = createInitialSeedState();
   const remote = data.state_json as Partial<AppDataState>;
-  return {
-    ...seed,
+  return normalizeAppState({
     ...remote,
-    settings: {
-      ...seed.settings,
-      ...(remote.settings ?? {}),
-    },
     updatedAt: data.updated_at ?? remote.updatedAt ?? new Date().toISOString(),
-  };
+  });
 }
 
 export async function pushStateToSupabase(

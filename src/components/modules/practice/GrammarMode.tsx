@@ -13,9 +13,29 @@ export const GrammarMode: React.FC<{ topicId: string }> = ({ topicId }) => {
 
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
 
-  const handleChoose = (questionId: string, optionIdx: number, correctIdx: number, lessonTopicId: string) => {
+  const handleChoose = (
+    questionId: string,
+    optionIdx: number,
+    correctIdx: number,
+    lessonTopicId: string,
+    promptText: string,
+    chosenText: string,
+    correctText: string
+  ) => {
     setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
-    logPractice('grammar', 1, lessonTopicId, optionIdx === correctIdx ? 100 : 0);
+    const isCorrect = optionIdx === correctIdx;
+    logPractice('grammar', 1, lessonTopicId, isCorrect ? 100 : 0, {
+      isCorrect,
+      durationSec: 15,
+      mistake: !isCorrect
+        ? {
+            target: correctText,
+            attempt: chosenText,
+            reason: `Ngữ pháp: ${promptText.slice(0, 60)}`,
+            topicId: lessonTopicId,
+          }
+        : undefined,
+    });
   };
 
   return (
@@ -70,7 +90,17 @@ export const GrammarMode: React.FC<{ topicId: string }> = ({ topicId }) => {
                         <button
                           key={oIdx}
                           className={cls}
-                          onClick={() => handleChoose(q.id, oIdx, q.correctIndex, lesson.topicId)}
+                          onClick={() =>
+                            handleChoose(
+                              q.id,
+                              oIdx,
+                              q.correctIndex,
+                              lesson.topicId,
+                              q.prompt,
+                              opt,
+                              q.options[q.correctIndex]
+                            )
+                          }
                         >
                           {opt}
                         </button>

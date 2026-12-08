@@ -4,9 +4,19 @@ export function createInitialSeedState(): AppDataState {
   const now = new Date().toISOString();
 
   return {
+    courses: [
+      {
+        id: 'course-english',
+        title: 'Tiếng Anh',
+        description: 'Khóa học tiếng Anh giao tiếp, công việc & luyện tư duy chủ động.',
+        color: '#111215',
+        createdAt: now,
+      },
+    ],
     topics: [
       {
         id: 'topic-daily-tech',
+        courseId: 'course-english',
         title: 'Work, Tech & Productivity',
         description: 'Từ vựng công việc, sản phẩm và tối ưu quy trình hàng ngày.',
         category: 'core',
@@ -15,6 +25,7 @@ export function createInitialSeedState(): AppDataState {
       },
       {
         id: 'topic-natural-conv',
+        courseId: 'course-english',
         title: 'Natural Daily Conversation',
         description: 'Cụm động từ và thành ngữ giao tiếp tự nhiên như người bản xứ.',
         category: 'core',
@@ -23,6 +34,7 @@ export function createInitialSeedState(): AppDataState {
       },
       {
         id: 'topic-critical-thinking',
+        courseId: 'course-english',
         title: 'Critical Thinking & Debate',
         description: 'Từ vựng trình bày quan điểm, phản biện và phân tích sâu.',
         category: 'core',
@@ -31,6 +43,7 @@ export function createInitialSeedState(): AppDataState {
       },
       {
         id: 'topic-thinking-deep-work',
+        courseId: 'course-english',
         title: 'Input: The Science of Deep Focus',
         description: 'Topic tự động tạo từ bài luyện tư duy (Podcast/Article) về tập trung sâu.',
         category: 'thinking-studio',
@@ -537,6 +550,7 @@ export function createInitialSeedState(): AppDataState {
       theme: 'light',
       ttsRate: 0.95,
       ttsLang: 'en-US',
+      dailyNewLimit: 10,
       geminiApiKey: '',
       customSupabaseUrl: '',
       customSupabaseAnonKey: '',

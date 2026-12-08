@@ -1,4 +1,9 @@
 import { SrsQuality, VocabCard } from '../types';
+import {
+  getBangkokDateString,
+  getEndOfBangkokDayMs,
+  getStartOfBangkokDayMs,
+} from './time';
 
 /**
  * SM-2 Spaced Repetition calculation.
@@ -54,6 +59,25 @@ export function isCardDue(card: VocabCard, now = new Date()): boolean {
 
 export function isCardMastered(card: VocabCard): boolean {
   return card.repetitions >= 3 && card.interval >= 6;
+}
+
+export function getCardStage(card: VocabCard): 'new' | 'learning' | 'mastered' {
+  if (card.totalReviews === 0 && card.repetitions === 0) return 'new';
+  if (isCardMastered(card)) return 'mastered';
+  return 'learning';
+}
+
+export function isCardOverdue(card: VocabCard, todayStr = getBangkokDateString()): boolean {
+  if (card.totalReviews === 0) return false;
+  return new Date(card.nextReviewAt).getTime() < getStartOfBangkokDayMs(todayStr);
+}
+
+export function isCardDueTodayBangkok(card: VocabCard, todayStr = getBangkokDateString()): boolean {
+  return new Date(card.nextReviewAt).getTime() <= getEndOfBangkokDayMs(todayStr);
+}
+
+export function getCardDueDateBangkok(card: VocabCard): string {
+  return getBangkokDateString(card.nextReviewAt);
 }
 
 export function formatIntervalLabel(card: VocabCard, quality: SrsQuality): string {

@@ -116,7 +116,19 @@ export const ReadingMode: React.FC<{ topicId: string }> = ({ topicId }) => {
                           className={cls}
                           onClick={() => {
                             setAnswers((prev) => ({ ...prev, [q.id]: oIdx }));
-                            logPractice('reading', 1, passage.topicId, oIdx === q.correctIndex ? 100 : 0);
+                            const right = oIdx === q.correctIndex;
+                            logPractice('reading', 1, passage.topicId, right ? 100 : 0, {
+                              isCorrect: right,
+                              durationSec: 25,
+                              mistake: !right
+                                ? {
+                                    target: q.options[q.correctIndex],
+                                    attempt: opt,
+                                    reason: `Đọc hiểu: ${q.question.slice(0, 60)}`,
+                                    topicId: passage.topicId,
+                                  }
+                                : undefined,
+                            });
                           }}
                         >
                           {opt}

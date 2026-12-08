@@ -62,7 +62,20 @@ export const DictationMode: React.FC<{ topicId: string }> = ({ topicId }) => {
     if (!userInput.trim()) return;
     setSubmitted(true);
     const res = compareEnglishAttempt(item.sentence, userInput);
-    logPractice('dictation', 1, item.topicId, res.accuracy);
+    const missed = res.tokens.filter((t) => !t.matched).map((t) => t.word);
+    logPractice('dictation', 1, item.topicId, res.accuracy, {
+      isCorrect: res.accuracy >= 85,
+      durationSec: 25,
+      mistake:
+        missed.length > 0
+          ? {
+              target: item.sentence,
+              attempt: userInput.trim(),
+              reason: `Nghe thiếu/sai: ${missed.slice(0, 4).join(', ')}`,
+              topicId: item.topicId,
+            }
+          : undefined,
+    });
   };
 
   const handleNext = () => {

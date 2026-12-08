@@ -81,7 +81,22 @@ export const SpeakingMode: React.FC<{ topicId: string }> = ({ topicId }) => {
           setTranscript(text);
           if (isFinal && text.trim()) {
             const result = compareEnglishAttempt(targetText, text);
-            logPractice('speaking', 1, card.topicId, result.accuracy);
+            const missed = result.tokens.filter((t) => !t.matched).map((t) => t.word);
+            logPractice('speaking', 1, card.topicId, result.accuracy, {
+              cardId: card.id,
+              isCorrect: result.accuracy >= 75,
+              durationSec: 15,
+              mistake:
+                missed.length > 0
+                  ? {
+                      target: targetText,
+                      attempt: text.trim(),
+                      reason: `Phát âm chưa khớp: ${missed.slice(0, 3).join(', ')}`,
+                      cardId: card.id,
+                      topicId: card.topicId,
+                    }
+                  : undefined,
+            });
           }
         },
         onError: (msg) => {

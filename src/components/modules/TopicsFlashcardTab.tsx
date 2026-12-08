@@ -33,6 +33,7 @@ export const TopicsFlashcardTab: React.FC = () => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [cardCursor, setCardCursor] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [cardShownAt, setCardShownAt] = useState(() => Date.now());
 
   // Create Topic modal/inline state
   const [showTopicForm, setShowTopicForm] = useState(false);
@@ -112,7 +113,9 @@ export const TopicsFlashcardTab: React.FC = () => {
 
   const handleRate = (quality: SrsQuality) => {
     if (!currentCard) return;
-    reviewCard(currentCard.id, quality);
+    const elapsedSec = Math.max(1, Math.round((Date.now() - cardShownAt) / 1000));
+    reviewCard(currentCard.id, quality, elapsedSec);
+    setCardShownAt(Date.now());
     setIsFlipped(false);
     if (studyScope === 'all') {
       setCardCursor((prev) => (prev + 1 < studyQueue.length ? prev + 1 : 0));

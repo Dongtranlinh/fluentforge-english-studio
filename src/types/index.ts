@@ -1,7 +1,16 @@
 export type PartOfSpeech = 'noun' | 'verb' | 'adj' | 'adv' | 'phrase' | 'idiom' | 'other';
 
+export interface Course {
+  id: string;
+  title: string;
+  description: string;
+  color: string;
+  createdAt: string;
+}
+
 export interface Topic {
   id: string;
+  courseId: string;
   title: string;
   description: string;
   category: 'core' | 'thinking-studio' | 'custom';
@@ -127,13 +136,27 @@ export type PracticeMode =
   | 'dictation'
   | 'thinking';
 
+export interface MistakeDetail {
+  target: string;
+  attempt: string;
+  reason?: string;
+  cardId?: string;
+  topicId?: string;
+}
+
 export interface PracticeLog {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (Asia/Bangkok)
   mode: PracticeMode;
+  courseId?: string;
   topicId?: string;
+  cardId?: string;
+  quality?: SrsQuality;
+  isCorrect?: boolean;
   score?: number;
+  durationSec?: number;
   itemsCount: number;
+  mistake?: MistakeDetail;
   createdAt: string;
 }
 
@@ -141,12 +164,14 @@ export interface UserSettings {
   theme: 'light' | 'dark';
   ttsRate: number;
   ttsLang: 'en-US' | 'en-GB';
+  dailyNewLimit: number;
   geminiApiKey: string;
   customSupabaseUrl: string;
   customSupabaseAnonKey: string;
 }
 
 export interface AppDataState {
+  courses: Course[];
   topics: Topic[];
   cards: VocabCard[];
   conversations: ConversationScenario[];

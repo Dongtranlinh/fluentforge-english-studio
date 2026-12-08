@@ -27,6 +27,7 @@ create policy "Users manage own workspace"
 create table if not exists public.topics (
   id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
+  course_id text not null default 'course-english',
   title text not null,
   description text default '',
   category text not null default 'custom',
@@ -34,6 +35,9 @@ create table if not exists public.topics (
   source_session_id text,
   created_at timestamptz not null default now()
 );
+
+alter table public.topics
+  add column if not exists course_id text not null default 'course-english';
 
 alter table public.topics enable row level security;
 grant select, insert, update, delete on table public.topics to authenticated;

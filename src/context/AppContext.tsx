@@ -2,7 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { User } from '@supabase/supabase-js';
 import {
   AppDataState,
+  Course,
   MainTab,
+  MistakeDetail,
   PartOfSpeech,
   PracticeLog,
   PracticeMode,
@@ -14,6 +16,7 @@ import {
   VocabCard,
 } from '../types';
 import { calculateNextReview } from '../lib/srs';
+import { getBangkokDateString } from '../lib/time';
 import { getSupabaseClient, getSupabaseConfig } from '../lib/supabase';
 import {
   exportStateAsJson,
@@ -32,10 +35,20 @@ interface SyncStatus {
   error: string | null;
 }
 
+interface LogPracticeOptions {
+  cardId?: string;
+  courseId?: string;
+  isCorrect?: boolean;
+  durationSec?: number;
+  mistake?: MistakeDetail;
+}
+
 interface AppContextValue {
   state: AppDataState;
   activeTab: MainTab;
   setActiveTab: (tab: MainTab) => void;
+  selectedCourseId: string;
+  setSelectedCourseId: (id: string) => void;
   selectedTopicId: string;
   setSelectedTopicId: (id: string) => void;
   user: User | null;
@@ -45,7 +58,14 @@ interface AppContextValue {
   signUpWithEmail: (email: string, password: string) => Promise<string>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
-  addTopic: (input: { title: string; description: string; color?: string; category?: Topic['category'] }) => Topic;
+  addCourse: (input: { title: string; description?: string; color?: string }) => Course;
+  addTopic: (input: {
+    title: string;
+    description: string;
+    courseId?: string;
+    color?: string;
+    category?: Topic['category'];
+  }) => Topic;
   deleteTopic: (topicId: string) => void;
   addCard: (input: {
     topicId: string;
@@ -59,8 +79,14 @@ interface AppContextValue {
     notes?: string;
   }) => VocabCard;
   deleteCard: (cardId: string) => void;
-  reviewCard: (cardId: string, quality: SrsQuality) => void;
-  logPractice: (mode: PracticeMode, itemsCount: number, topicId?: string, score?: number) => void;
+  reviewCard: (cardId: string, quality: SrsQuality, durationSec?: number) => void;
+  logPractice: (
+    mode: PracticeMode,
+    itemsCount: number,
+    topicId?: string,
+    score?: number,
+    options?: LogPracticeOptions
+  ) => void;
   createThinkingSession: (input: {
     title: string;
     sourceType: ThinkingSourceType;
@@ -86,6 +112,7 @@ const TOPIC_PALETTE = ['#2563eb', '#0d9488', '#7c3aed', '#d97706', '#e11d48', '#
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppDataState>(() => loadLocalState());
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
@@ -300,10 +327,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await supabase.auth.signOut();
   }, [supabase]);
 
+  const addCourse = useCallback(
+    (input: { title: string; description?: string; color?: string }) => {
+      const now = new Date().toISOString();
+      const newCourse: Course = {
+        id: makeId('course'),
+        title: input.title.trim(),
+        description: input.description?.trim() ?? '',
+        color: input.color ?? TOPIC_PALETTE[state.courses.length % TOPIC_PALETTE.length],
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        courses: [...prev.courses, newCourse],
+        updatedAt: now,
+      }));
+      return newCourse;
+    },
+    [state.courses.length]
+  );
+
   const addTopic = useCallback(
-    (input: { title: string; description: string; color?: string; category?: Topic['category'] }) => {
+    (input: {
+      title: string;
+      description: string;
+      courseId?: string;
+      color?: string;
+      category?: Topic['category'];
+    }) => {
+      const defaultCourseId =
+        input.courseId ??
+        (selectedCourseId !== 'all' ? selectedCourseId : state.courses[0]?.id ?? 'course-english');
       const newTopic: Topic = {
         id: makeId('topic'),
+        courseId: defaultCourseId,
         title: input.title.trim(),
         description: input.description.trim(),
         category: input.category ?? 'custom',
@@ -317,7 +374,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       return newTopic;
     },
-    [state.topics.length]
+    [selectedCourseId, state.courses, state.topics.length]
   );
 
   const deleteTopic = useCallback((topicId: string) => {
@@ -379,48 +436,87 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
-  const reviewCard = useCallback((cardId: string, quality: SrsQuality) => {
+  const reviewCard = useCallback((cardId: string, quality: SrsQuality, durationSec?: number) => {
     const now = new Date().toISOString();
-    const today = now.slice(0, 10);
+    const today = getBangkokDateString(now);
     setState((prev) => {
       const target = prev.cards.find((c) => c.id === cardId);
       if (!target) return prev;
       const updated = calculateNextReview(target, quality);
+      const topic = prev.topics.find((t) => t.id === target.topicId);
+      const isCorrect = quality >= 3;
       const log: PracticeLog = {
         id: makeId('log'),
         date: today,
         mode: 'flashcard',
+        courseId: topic?.courseId,
         topicId: target.topicId,
-        score: quality >= 3 ? 100 : 0,
+        cardId: target.id,
+        quality,
+        isCorrect,
+        score: isCorrect ? 100 : 0,
+        durationSec: durationSec && durationSec > 0 ? Math.min(durationSec, 600) : 8,
         itemsCount: 1,
+        mistake: !isCorrect
+          ? {
+              target: target.word,
+              attempt: 'Quên nghĩa thẻ',
+              reason: 'Flashcard SRS',
+              cardId: target.id,
+              topicId: target.topicId,
+            }
+          : undefined,
         createdAt: now,
       };
       return {
         ...prev,
         cards: prev.cards.map((c) => (c.id === cardId ? updated : c)),
-        practiceLogs: [log, ...prev.practiceLogs].slice(0, 500),
+        practiceLogs: [log, ...prev.practiceLogs].slice(0, 1000),
         updatedAt: now,
       };
     });
   }, []);
 
-  const logPractice = useCallback((mode: PracticeMode, itemsCount: number, topicId?: string, score?: number) => {
-    const now = new Date().toISOString();
-    const log: PracticeLog = {
-      id: makeId('log'),
-      date: now.slice(0, 10),
-      mode,
-      topicId,
-      score,
-      itemsCount,
-      createdAt: now,
-    };
-    setState((prev) => ({
-      ...prev,
-      practiceLogs: [log, ...prev.practiceLogs].slice(0, 500),
-      updatedAt: now,
-    }));
-  }, []);
+  const logPractice = useCallback(
+    (
+      mode: PracticeMode,
+      itemsCount: number,
+      topicId?: string,
+      score?: number,
+      options?: LogPracticeOptions
+    ) => {
+      const now = new Date().toISOString();
+      const today = getBangkokDateString(now);
+      setState((prev) => {
+        const topic = topicId ? prev.topics.find((t) => t.id === topicId) : undefined;
+        const resolvedCorrect =
+          options?.isCorrect ?? (typeof score === 'number' ? score >= 70 : true);
+        const log: PracticeLog = {
+          id: makeId('log'),
+          date: today,
+          mode,
+          courseId: options?.courseId ?? topic?.courseId,
+          topicId,
+          cardId: options?.cardId,
+          isCorrect: resolvedCorrect,
+          score,
+          durationSec:
+            options?.durationSec && options.durationSec > 0
+              ? Math.min(options.durationSec, 1800)
+              : 20,
+          itemsCount,
+          mistake: options?.mistake,
+          createdAt: now,
+        };
+        return {
+          ...prev,
+          practiceLogs: [log, ...prev.practiceLogs].slice(0, 1000),
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
 
   const createThinkingSession = useCallback(
     (input: {
@@ -432,9 +528,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const now = new Date().toISOString();
       const sessionId = makeId('session');
       const topicId = makeId('topic-input');
+      const defaultCourseId =
+        selectedCourseId !== 'all' ? selectedCourseId : state.courses[0]?.id ?? 'course-english';
 
       const linkedTopic: Topic = {
         id: topicId,
+        courseId: defaultCourseId,
         title: `Input: ${input.title.trim()}`,
         description: `Từ vựng trích xuất từ ${input.sourceType.toUpperCase()} — "${input.title.trim()}"`,
         category: 'thinking-studio',
@@ -471,7 +570,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return newSession;
     },
-    []
+    [selectedCourseId, state.courses]
   );
 
   const updateThinkingSession = useCallback((sessionId: string, patch: Partial<ThinkingSession>) => {
@@ -522,6 +621,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     state,
     activeTab,
     setActiveTab,
+    selectedCourseId,
+    setSelectedCourseId,
     selectedTopicId,
     setSelectedTopicId,
     user,
@@ -531,6 +632,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     signUpWithEmail,
     signOut,
     syncNow,
+    addCourse,
     addTopic,
     deleteTopic,
     addCard,

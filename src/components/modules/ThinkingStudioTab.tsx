@@ -546,7 +546,7 @@ export const ThinkingStudioTab: React.FC = () => {
               </div>
 
               <form onSubmit={handleCaptureWord} className="stack-sm">
-                <div className="grid-3">
+                <div className="grid-vocab-capture">
                   <input
                     required
                     placeholder="Từ / cụm từ mới *"

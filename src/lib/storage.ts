@@ -134,6 +134,10 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
     settings: {
       ...seed.settings,
       ...(candidate.settings ?? {}),
+      personalName:
+        typeof candidate.settings?.personalName === 'string'
+          ? candidate.settings.personalName
+          : seed.settings.personalName,
       dailyNewLimit:
         typeof candidate.settings?.dailyNewLimit === 'number' && candidate.settings.dailyNewLimit > 0
           ? candidate.settings.dailyNewLimit

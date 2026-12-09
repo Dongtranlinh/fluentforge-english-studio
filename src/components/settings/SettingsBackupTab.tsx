@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Cloud,
+  Copy,
   Database,
   Download,
   KeyRound,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { FocusExpandBox } from '../common/FocusExpandBox';
-import { getSupabaseConfig } from '../../lib/supabase';
+import { encodeSupabaseShareHash, getSupabaseConfig } from '../../lib/supabase';
 
 export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAuth }) => {
   const {
@@ -22,6 +23,7 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
     isSupabaseConfigured,
     syncStatus,
     syncNow,
+    pullNow,
     signOut,
     updateSettings,
     exportBackup,
@@ -71,6 +73,46 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
     }
   };
 
+  const handlePull = async () => {
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const applied = await pullNow();
+      setStatusMessage(
+        applied
+          ? 'Đã tải bản dữ liệu mới nhất từ Supabase về máy này!'
+          : 'Trên Cloud hiện chưa có bản dữ liệu nào để tải.'
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Tải dữ liệu thất bại.';
+      setErrorMessage(msg);
+    }
+  };
+
+  const handleCopyMobileSetupLink = async () => {
+    setStatusMessage('');
+    setErrorMessage('');
+    if (!supabaseCheck.isConfigured) {
+      setErrorMessage('Hãy nhập Supabase Project URL và Anon Key trước.');
+      return;
+    }
+    const hash = encodeSupabaseShareHash(supabaseCheck.url, supabaseCheck.anonKey);
+    const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatusMessage(
+        'Đã copy link cài đặt nhanh! Gửi link này mở 1 lần trên điện thoại (rồi đăng nhập 1 lần) là xong.'
+      );
+    } catch {
+      window.prompt('Copy link dưới đây mở trên điện thoại:', shareUrl);
+    }
+  };
+
   return (
     <FocusExpandBox
       title="Cài đặt & Sao lưu dữ liệu"
@@ -93,86 +135,6 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
       {errorMessage && <div className="feedback-box is-error">{errorMessage}</div>}
 
       <div className="grid-2">
-        {/* Supabase Cloud & Auth */}
-        <div className="card stack-md">
-          <div className="card-header">
-            <div>
-              <h3>
-                <Database size={18} /> Supabase Cloud &amp; Đăng nhập
-              </h3>
-              <p className="muted-text small-text">
-                Lưu dữ liệu lên cloud để học trên nhiều máy (chạy file <code>supabase/schema.sql</code> trong Supabase SQL Editor trước).
-              </p>
-            </div>
-            <span className={`pill ${user ? 'pill-teal' : 'pill-amber'}`}>
-              {user ? 'Đã đăng nhập Cloud' : 'Chế độ Local'}
-            </span>
-          </div>
-
-          {user ? (
-            <div className="context-banner stack-sm">
-              <div>
-                Tài khoản: <strong>{user.email}</strong>
-              </div>
-              <div className="small-text muted-text">
-                Lần đồng bộ cuối:{' '}
-                {syncStatus.lastSyncedAt
-                  ? new Date(syncStatus.lastSyncedAt).toLocaleString('vi-VN')
-                  : 'Chưa đồng bộ'}
-              </div>
-              {syncStatus.error && <div className="small-text error-text">{syncStatus.error}</div>}
-              <div className="toolbar-row">
-                <button
-                  className="btn btn-primary btn-sm"
-                  onClick={handleSync}
-                  disabled={syncStatus.isSyncing}
-                >
-                  <RefreshCw size={14} /> {syncStatus.isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ ngay'}
-                </button>
-                <button className="btn btn-ghost btn-sm" onClick={signOut}>
-                  <LogOut size={14} /> Đăng xuất
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="toolbar-row">
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={onOpenAuth}
-                disabled={!isSupabaseConfigured}
-              >
-                <Cloud size={15} /> Đăng nhập / Đăng ký Supabase
-              </button>
-              {!isSupabaseConfigured && (
-                <span className="small-text muted-text">
-                  Điền URL &amp; Anon Key bên dưới (hoặc file <code>.env</code>) để bật.
-                </span>
-              )}
-            </div>
-          )}
-
-          <label className="field">
-            <span>Supabase Project URL (dạng https://xxxx.supabase.co)</span>
-            <input
-              placeholder="https://xxxxx.supabase.co"
-              value={state.settings.customSupabaseUrl}
-              onChange={(e) => updateSettings({ customSupabaseUrl: e.target.value })}
-            />
-            {supabaseCheck.warning && (
-              <span className="small-text highlight-text">{supabaseCheck.warning}</span>
-            )}
-          </label>
-          <label className="field">
-            <span>Supabase Anon Public Key</span>
-            <input
-              type="password"
-              placeholder="eyJhbGciOi..."
-              value={state.settings.customSupabaseAnonKey}
-              onChange={(e) => updateSettings({ customSupabaseAnonKey: e.target.value })}
-            />
-          </label>
-        </div>
-
         {/* JSON Backup & Restore */}
         <div className="card stack-md">
           <div>
@@ -180,7 +142,7 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
               <Download size={18} /> Sao lưu &amp; Khôi phục JSON
             </h3>
             <p className="muted-text small-text">
-              Xuất toàn bộ Topics, Flashcards, lịch sử SRS và bài Luyện tư duy thành file <code>.json</code> để lưu trữ an toàn trên máy hoặc Google Drive.
+              Xuất toàn bộ Topics, Flashcards, lịch sử SRS và bài Luyện tư duy thành file <code>.json</code> để lưu trữ an toàn trên máy hoặc chuyển sang điện thoại/máy khác.
             </p>
           </div>
 
@@ -223,6 +185,110 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
               <RotateCcw size={14} /> Reset dữ liệu mẫu
             </button>
           </div>
+        </div>
+
+        {/* Supabase Cloud & Auth */}
+        <div className="card stack-md">
+          <div className="card-header">
+            <div>
+              <h3>
+                <Database size={18} /> Đồng bộ Cloud Supabase (Tự nhớ phiên)
+              </h3>
+              <p className="muted-text small-text">
+                Đăng nhập <strong>1 lần trên laptop</strong> và <strong>1 lần trên điện thoại</strong>: trình duyệt tự nhớ phiên, lần sau bấm link vào thẳng và tự đồng bộ mọi nơi (kể cả 4G).
+              </p>
+            </div>
+            <span className={`pill ${user ? 'pill-teal' : 'pill-soft'}`}>
+              {user ? 'Đã kết nối Cloud' : 'Chưa kết nối'}
+            </span>
+          </div>
+
+          {user ? (
+            <div className="context-banner stack-sm">
+              <div>
+                Tài khoản: <strong>{user.email}</strong>
+              </div>
+              <div className="small-text muted-text">
+                Lần đồng bộ cuối:{' '}
+                {syncStatus.lastSyncedAt
+                  ? new Date(syncStatus.lastSyncedAt).toLocaleString('vi-VN')
+                  : 'Chưa đồng bộ'}
+              </div>
+              {syncStatus.error && <div className="small-text error-text">{syncStatus.error}</div>}
+              <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={handleSync}
+                    disabled={syncStatus.isSyncing}
+                  >
+                    <RefreshCw size={14} /> {syncStatus.isSyncing ? 'Đang đồng bộ...' : 'Đẩy lên Cloud'}
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={handlePull}
+                    disabled={syncStatus.isSyncing}
+                  >
+                    <Cloud size={14} /> Tải từ Cloud
+                  </button>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={signOut}>
+                  <LogOut size={14} /> Đăng xuất
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={onOpenAuth}
+                disabled={!isSupabaseConfigured}
+              >
+                <Cloud size={15} /> Đăng nhập Supabase (1 lần)
+              </button>
+              {!isSupabaseConfigured && (
+                <span className="small-text muted-text">
+                  Dán URL &amp; Anon Key bên dưới (hoặc dùng GitHub Secrets) để bật.
+                </span>
+              )}
+            </div>
+          )}
+
+          {supabaseCheck.isConfigured && (
+            <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleCopyMobileSetupLink}
+              >
+                <Copy size={14} /> Copy link cài nhanh cho điện thoại
+              </button>
+              <span className="small-text muted-text">
+                Gửi link này mở trên điện thoại để tự điền sẵn cấu hình Supabase.
+              </span>
+            </div>
+          )}
+
+          <label className="field">
+            <span>Supabase Project URL (dạng https://xxxx.supabase.co)</span>
+            <input
+              placeholder="https://xxxxx.supabase.co"
+              value={state.settings.customSupabaseUrl}
+              onChange={(e) => updateSettings({ customSupabaseUrl: e.target.value })}
+            />
+            {supabaseCheck.warning && (
+              <span className="small-text highlight-text">{supabaseCheck.warning}</span>
+            )}
+          </label>
+          <label className="field">
+            <span>Supabase Anon Public Key</span>
+            <input
+              type="password"
+              placeholder="eyJhbGciOi..."
+              value={state.settings.customSupabaseAnonKey}
+              onChange={(e) => updateSettings({ customSupabaseAnonKey: e.target.value })}
+            />
+          </label>
         </div>
       </div>
 

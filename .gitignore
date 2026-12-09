@@ -31,3 +31,6 @@ dist-ssr/
 
 # TypeScript incremental cache
 *.tsbuildinfo
+
+# Local LAN workspace sync file (auto-created by Vite dev/preview server)
+.local-data/

@@ -41,6 +41,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const {
     state,
     user,
+    lanSyncConnected,
     syncStatus,
     selectedCourseId,
     setSelectedCourseId,
@@ -72,7 +73,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   );
 
   const syncLabel = useMemo(() => {
-    if (!user) return 'Chế độ Local';
+    if (!user) {
+      return lanSyncConnected ? 'Đã đồng bộ LAN (PC ↔ ĐT)' : 'Cá nhân · Lưu trên máy';
+    }
     if (syncStatus.isSyncing) return 'Đang lưu...';
     if (syncStatus.error) return 'Lỗi đồng bộ';
     if (syncStatus.lastSyncedAt) {
@@ -84,7 +87,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       return `Đã lưu ${hhmm}`;
     }
     return 'Đã kết nối Cloud';
-  }, [user, syncStatus]);
+  }, [user, lanSyncConnected, syncStatus]);
 
   const totalDueDisplay = todayQueue.overdueCards.length + todayQueue.dueReviewCards.length;
 
@@ -133,7 +136,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
           <span
             className={`pill ${
-              syncStatus.error ? 'pill-rose' : user ? 'pill-teal' : 'pill-soft'
+              syncStatus.error ? 'pill-rose' : user || lanSyncConnected ? 'pill-teal' : 'pill-soft'
             }`}
             title={syncStatus.error ?? undefined}
           >

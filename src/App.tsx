@@ -4,7 +4,6 @@ import {
   BookOpen,
   Brain,
   Cloud,
-  CloudOff,
   Headphones,
   Layers,
   LayoutDashboard,
@@ -13,6 +12,7 @@ import {
   PanelLeftOpen,
   Settings,
   Sun,
+  User,
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { MainTab } from './types';
@@ -24,6 +24,7 @@ import { ListeningStudioTab } from './components/modules/ListeningStudioTab';
 import { LibraryTab } from './components/modules/LibraryTab';
 import { SettingsBackupTab } from './components/settings/SettingsBackupTab';
 import { AuthModal } from './components/auth/AuthModal';
+import { PersonalProfileModal } from './components/auth/PersonalProfileModal';
 
 const Shell: React.FC = () => {
   const {
@@ -34,10 +35,11 @@ const Shell: React.FC = () => {
     selectedCourseId,
     startTodaySession,
     user,
+    lanSyncConnected,
     syncStatus,
     updateSettings,
   } = useApp();
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [modalMode, setModalMode] = useState<'none' | 'profile' | 'supabase-auth'>('none');
   const [sidebarHidden, setSidebarHidden] = useState<boolean>(() => {
     try {
       return localStorage.getItem('fluentforge_sidebar_hidden') === '1';
@@ -80,7 +82,15 @@ const Shell: React.FC = () => {
     { id: 'settings', label: 'Cài đặt', icon: <Settings size={18} /> },
   ];
 
-  const userInitials = user?.email ? user.email.slice(0, 2).toUpperCase() : 'ES';
+  const personalName = state.settings.personalName?.trim() || 'Cá nhân';
+  const userInitials = user?.email
+    ? user.email.slice(0, 2).toUpperCase()
+    : personalName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() ?? '')
+        .join('') || 'ES';
 
   return (
     <div className={`app-shell ${sidebarHidden ? 'sidebar-collapsed' : ''}`}>
@@ -126,11 +136,17 @@ const Shell: React.FC = () => {
         </nav>
 
         <div className="sidebar-footer">
-          <button className="auth-status-btn" onClick={() => setShowAuthModal(true)}>
-            {user ? <Cloud size={15} className="accent-text-teal" /> : <CloudOff size={15} />}
+          <button className="auth-status-btn" onClick={() => setModalMode('profile')}>
+            {user ? <Cloud size={15} className="accent-text-teal" /> : <User size={15} className="accent-text-teal" />}
             <div className="auth-status-text">
-              <strong>{user ? 'Đã kết nối Cloud' : 'Chế độ Local'}</strong>
-              <span>{user ? user.email : 'Nhấn để đăng nhập'}</span>
+              <strong>{user ? 'Đã kết nối Cloud' : personalName}</strong>
+              <span>
+                {user
+                  ? user.email
+                  : lanSyncConnected
+                    ? 'Đồng bộ LAN (PC ↔ ĐT)'
+                    : 'Lưu tự động trên máy'}
+              </span>
             </div>
           </button>
         </div>
@@ -198,9 +214,9 @@ const Shell: React.FC = () => {
                 {state.settings.theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
               </button>
 
-              <button className="avatar-pill" onClick={() => setShowAuthModal(true)}>
+              <button className="avatar-pill" onClick={() => setModalMode('profile')}>
                 <span className="avatar-circle">{userInitials}</span>
-                <span className="hide-mobile">{user ? 'Tài khoản' : 'Đăng nhập'}</span>
+                <span className="hide-mobile">{user ? 'Tài khoản' : personalName}</span>
               </button>
             </div>
           </header>
@@ -218,7 +234,9 @@ const Shell: React.FC = () => {
             {activeTab === 'practice' && <PracticeHubTab />}
             {activeTab === 'listening' && <ListeningStudioTab />}
             {activeTab === 'library' && <LibraryTab />}
-            {activeTab === 'settings' && <SettingsBackupTab onOpenAuth={() => setShowAuthModal(true)} />}
+            {activeTab === 'settings' && (
+              <SettingsBackupTab onOpenAuth={() => setModalMode('supabase-auth')} />
+            )}
           </div>
         </main>
       </div>
@@ -237,7 +255,13 @@ const Shell: React.FC = () => {
         ))}
       </nav>
 
-      {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
+      {modalMode === 'profile' && (
+        <PersonalProfileModal
+          onClose={() => setModalMode('none')}
+          onOpenAuth={() => setModalMode('supabase-auth')}
+        />
+      )}
+      {modalMode === 'supabase-auth' && <AuthModal onClose={() => setModalMode('none')} />}
     </div>
   );
 };

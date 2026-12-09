@@ -323,6 +323,7 @@ export interface UserSettings {
   geminiApiKey: string;
   customSupabaseUrl: string;
   customSupabaseAnonKey: string;
+  personalName?: string;
 }
 
 export interface AppDataState {

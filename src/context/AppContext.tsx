@@ -32,7 +32,11 @@ import {
 import { calculateNextReview, rescheduleTopicCards } from '../lib/srs';
 import { buildAutoOptimizedState, computeTopicDateAssignment } from '../lib/srsPlanner';
 import { getBangkokDateString } from '../lib/time';
-import { getSupabaseClient, getSupabaseConfig } from '../lib/supabase';
+import {
+  consumeSupabaseShareHash,
+  getSupabaseClient,
+  getSupabaseConfig,
+} from '../lib/supabase';
 import {
   exportStateAsJson,
   loadLocalState,
@@ -41,6 +45,7 @@ import {
   pushStateToSupabase,
   saveLocalState,
 } from '../lib/storage';
+import { fetchLanWorkspace, pushLanWorkspace } from '../lib/localSync';
 import { createInitialSeedState } from '../data/seedData';
 
 interface SyncStatus {
@@ -101,11 +106,14 @@ interface AppContextValue {
   ) => void;
   user: User | null;
   isSupabaseConfigured: boolean;
+  lanSyncConnected: boolean;
   syncStatus: SyncStatus;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<string>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
+  pullNow: () => Promise<boolean>;
+  syncLanNow: (force?: boolean) => Promise<boolean>;
   addCourse: (input: { title: string; description?: string; color?: string }) => Course;
   addTopic: (input: {
     title: string;
@@ -263,7 +271,21 @@ function makeId(prefix: string): string {
 const TOPIC_PALETTE = ['#2563eb', '#0d9488', '#7c3aed', '#d97706', '#e11d48', '#0284c7'];
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<AppDataState>(() => loadLocalState());
+  const [state, setState] = useState<AppDataState>(() => {
+    const initial = loadLocalState();
+    const sharedConfig = consumeSupabaseShareHash();
+    if (sharedConfig) {
+      return {
+        ...initial,
+        settings: {
+          ...initial.settings,
+          customSupabaseUrl: sharedConfig.url,
+          customSupabaseAnonKey: sharedConfig.anonKey,
+        },
+      };
+    }
+    return initial;
+  });
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
@@ -274,6 +296,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('thinking');
   const [practiceSubTab, setPracticeSubTab] = useState<PracticeSubTab>('learn');
   const [user, setUser] = useState<User | null>(null);
+  const [lanSyncConnected, setLanSyncConnected] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     mode: 'local',
     isSyncing: false,
@@ -282,6 +305,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const skipNextAutoPushRef = useRef(false);
   const hasPulledInitialRef = useRef(false);
+  const lastCloudPullAtRef = useRef(0);
+  const skipNextLanPushRef = useRef(false);
+  const lanInitializedRef = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const supabaseConfig = useMemo(
     () => getSupabaseConfig(state.settings.customSupabaseUrl, state.settings.customSupabaseAnonKey),
@@ -302,6 +330,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     saveLocalState(state);
   }, [state]);
+
+  // Automatic LAN workspace sync (shares data between PC and phone when connected to local Vite server)
+  useEffect(() => {
+    let active = true;
+
+    const pullLatestFromLan = async (isInitial = false) => {
+      const result = await fetchLanWorkspace();
+      if (!active || !result.available) return;
+      if (isInitial) {
+        setLanSyncConnected(true);
+        lanInitializedRef.current = true;
+      }
+
+      const local = stateRef.current;
+      const localTime = new Date(local.updatedAt).getTime();
+
+      if (result.data) {
+        const remoteTime = new Date(result.data.updatedAt).getTime();
+        if (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime > localTime)) {
+          skipNextLanPushRef.current = true;
+          setState(result.data);
+          return;
+        }
+        if (isInitial && Number.isFinite(localTime) && localTime > remoteTime) {
+          await pushLanWorkspace(local);
+        }
+      } else if (isInitial) {
+        await pushLanWorkspace(local);
+      }
+    };
+
+    void pullLatestFromLan(true);
+
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden && lanInitializedRef.current) {
+        void pullLatestFromLan(false);
+      }
+    }, 4000);
+
+    const onFocusOrVisible = () => {
+      if (!document.hidden && lanInitializedRef.current) {
+        void pullLatestFromLan(false);
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, []);
+
+  // Push local changes to LAN workspace file (debounced)
+  useEffect(() => {
+    if (!lanSyncConnected || !lanInitializedRef.current) return;
+    if (skipNextLanPushRef.current) {
+      skipNextLanPushRef.current = false;
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void pushLanWorkspace(state).then((res) => {
+        if (res.newerRemote) {
+          const remoteTime = new Date(res.newerRemote.updatedAt).getTime();
+          const localTime = new Date(stateRef.current.updatedAt).getTime();
+          if (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime > localTime)) {
+            skipNextLanPushRef.current = true;
+            setState(res.newerRemote);
+          }
+        }
+      });
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [state, lanSyncConnected]);
+
+  const syncLanNow = useCallback(async (force = false) => {
+    const nextState: AppDataState = force
+      ? { ...stateRef.current, updatedAt: new Date().toISOString() }
+      : stateRef.current;
+    if (force) {
+      skipNextLanPushRef.current = true;
+      setState(nextState);
+    }
+    const res = await pushLanWorkspace(nextState, force);
+    if (res.ok) {
+      setLanSyncConnected(true);
+      lanInitializedRef.current = true;
+      if (res.newerRemote && !force) {
+        skipNextLanPushRef.current = true;
+        setState(res.newerRemote);
+      }
+      return true;
+    }
+    return false;
+  }, []);
 
   // Keep selectedTopicId & selectedCourseId valid if topics/courses were deleted
   useEffect(() => {
@@ -346,41 +474,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [supabase]);
 
-  // Pull from Supabase automatically upon login
+  const userId = user?.id ?? null;
+
+  const mergeRemoteIntoLocal = useCallback((remote: AppDataState, forcePull = false): boolean => {
+    const local = stateRef.current;
+    const localTime = new Date(local.updatedAt).getTime();
+    const remoteTime = new Date(remote.updatedAt).getTime();
+    if (forcePull || (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime > localTime))) {
+      skipNextAutoPushRef.current = true;
+      setState({
+        ...remote,
+        settings: {
+          ...remote.settings,
+          geminiApiKey: local.settings.geminiApiKey,
+          customSupabaseUrl: local.settings.customSupabaseUrl,
+          customSupabaseAnonKey: local.settings.customSupabaseAnonKey,
+        },
+      });
+      return true;
+    }
+    return false;
+  }, []);
+
+  // Pull from Supabase automatically upon login & when returning to tab
   useEffect(() => {
-    if (!supabase || !user) {
+    if (!supabase || !userId) {
       hasPulledInitialRef.current = false;
       return;
     }
     let active = true;
     setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
 
-    pullStateFromSupabase(supabase, user.id)
-      .then(async (remote) => {
+    const runCloudSync = async (isInitial: boolean) => {
+      try {
+        lastCloudPullAtRef.current = Date.now();
+        const remote = await pullStateFromSupabase(supabase, userId);
         if (!active) return;
         hasPulledInitialRef.current = true;
+
         if (remote) {
-          setState((local) => {
-            const localTime = new Date(local.updatedAt).getTime();
+          const appliedRemote = mergeRemoteIntoLocal(remote, false);
+          if (!appliedRemote && isInitial) {
+            const localTime = new Date(stateRef.current.updatedAt).getTime();
             const remoteTime = new Date(remote.updatedAt).getTime();
-            if (remoteTime >= localTime) {
-              skipNextAutoPushRef.current = true;
-              return {
-                ...remote,
-                settings: {
-                  ...remote.settings,
-                  geminiApiKey: local.settings.geminiApiKey,
-                  customSupabaseUrl: local.settings.customSupabaseUrl,
-                  customSupabaseAnonKey: local.settings.customSupabaseAnonKey,
-                },
-              };
+            if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
+              await pushStateToSupabase(supabase, userId, stateRef.current);
             }
-            return local;
-          });
-        } else {
+          }
+        } else if (isInitial) {
           // Brand-new cloud account: push initial local workspace immediately
-          await pushStateToSupabase(supabase, user.id, state);
+          await pushStateToSupabase(supabase, userId, stateRef.current);
         }
+
         if (!active) return;
         setSyncStatus({
           mode: 'cloud',
@@ -388,8 +533,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           lastSyncedAt: new Date().toISOString(),
           error: null,
         });
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (!active) return;
         hasPulledInitialRef.current = true;
         const msg =
@@ -403,13 +547,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isSyncing: false,
           error: msg,
         }));
-      });
+      }
+    };
+
+    void runCloudSync(true);
+
+    const onReturnToTab = () => {
+      if (document.hidden || !hasPulledInitialRef.current) return;
+      if (Date.now() - lastCloudPullAtRef.current < 5000) return;
+      void runCloudSync(false);
+    };
+
+    window.addEventListener('focus', onReturnToTab);
+    document.addEventListener('visibilitychange', onReturnToTab);
 
     return () => {
       active = false;
+      window.removeEventListener('focus', onReturnToTab);
+      document.removeEventListener('visibilitychange', onReturnToTab);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, user]);
+  }, [supabase, userId, mergeRemoteIntoLocal]);
+
+  const pullNow = useCallback(async (): Promise<boolean> => {
+    if (!supabase || !user) {
+      throw new Error('Bạn chưa đăng nhập Supabase.');
+    }
+    setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
+    try {
+      lastCloudPullAtRef.current = Date.now();
+      const remote = await pullStateFromSupabase(supabase, user.id);
+      let applied = false;
+      if (remote) {
+        applied = mergeRemoteIntoLocal(remote, true);
+      }
+      setSyncStatus({
+        mode: 'cloud',
+        isSyncing: false,
+        lastSyncedAt: new Date().toISOString(),
+        error: null,
+      });
+      return applied;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Lỗi tải dữ liệu Supabase';
+      setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
+      throw new Error(msg);
+    }
+  }, [supabase, user, mergeRemoteIntoLocal]);
 
   const syncNow = useCallback(async () => {
     if (!supabase || !user) {
@@ -417,7 +605,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
     try {
-      await pushStateToSupabase(supabase, user.id, state);
+      const nextState: AppDataState = {
+        ...stateRef.current,
+        updatedAt: new Date().toISOString(),
+      };
+      skipNextAutoPushRef.current = true;
+      setState(nextState);
+      await pushStateToSupabase(supabase, user.id, nextState);
       setSyncStatus({
         mode: 'cloud',
         isSyncing: false,
@@ -434,7 +628,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
       throw new Error(msg);
     }
-  }, [supabase, user, state]);
+  }, [supabase, user]);
 
   // Fast debounced auto-push whenever local state changes while logged into Supabase
   useEffect(() => {
@@ -1446,6 +1640,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({
       ...fresh,
       settings: prev.settings,
+      updatedAt: new Date().toISOString(),
     }));
   }, []);
 
@@ -1476,11 +1671,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     openPracticeSkill,
     user,
     isSupabaseConfigured: supabaseConfig.isConfigured,
+    lanSyncConnected,
     syncStatus,
     signInWithEmail,
     signUpWithEmail,
     signOut,
     syncNow,
+    pullNow,
+    syncLanNow,
     addCourse,
     addTopic,
     updateTopic,

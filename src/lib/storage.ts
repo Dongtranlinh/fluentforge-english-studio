@@ -16,6 +16,14 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
   const topics = (Array.isArray(candidate.topics) ? candidate.topics : seed.topics).map((t) => ({
     ...t,
     courseId: t.courseId || fallbackCourseId,
+    category:
+      t.category === 'core' ||
+      t.category === 'custom' ||
+      t.category === 'thinking-studio' ||
+      t.category === 'translation' ||
+      t.category === 'listening'
+        ? t.category
+        : ('custom' as const),
     srsSchedule: t.srsSchedule
       ? {
           ...t.srsSchedule,
@@ -76,6 +84,10 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
     thinkingSessions: (Array.isArray(candidate.thinkingSessions) ? candidate.thinkingSessions : []).map(
       (s) => ({
         ...s,
+        status:
+          s.status === 'completed' || s.status === 'archived' || s.status === 'in-progress'
+            ? s.status
+            : ('in-progress' as const),
         annotations: Array.isArray(s.annotations) ? s.annotations : [],
       })
     ),
@@ -112,6 +124,13 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
     bilingualArticles: Array.isArray(candidate.bilingualArticles)
       ? candidate.bilingualArticles
       : seed.bilingualArticles,
+    listeningVideos: Array.isArray(candidate.listeningVideos) && candidate.listeningVideos.length > 0
+      ? candidate.listeningVideos
+      : seed.listeningVideos,
+    listeningProgress:
+      candidate.listeningProgress && typeof candidate.listeningProgress === 'object'
+        ? candidate.listeningProgress
+        : {},
     settings: {
       ...seed.settings,
       ...(candidate.settings ?? {}),

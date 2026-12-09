@@ -3,8 +3,14 @@ import { User } from '@supabase/supabase-js';
 import {
   AppDataState,
   BilingualArticleItem,
+  CefrLevel,
   Course,
   CustomClozeItem,
+  ListeningLessonStatus,
+  ListeningQuizQuestion,
+  ListeningSubtitleLine,
+  ListeningVideoItem,
+  ListeningVocabSuggestion,
   MainTab,
   MistakeDetail,
   PartOfSpeech,
@@ -52,6 +58,14 @@ interface LogPracticeOptions {
   mistake?: MistakeDetail;
 }
 
+interface LibraryDeepLink {
+  subTab?: 'topics' | 'cards';
+  topicId?: string;
+  editCardId?: string;
+  openNewCard?: boolean;
+  nonce: number;
+}
+
 interface AppContextValue {
   state: AppDataState;
   activeTab: MainTab;
@@ -60,6 +74,14 @@ interface AppContextValue {
   setSelectedCourseId: (id: string) => void;
   selectedTopicId: string;
   setSelectedTopicId: (id: string) => void;
+  libraryDeepLink: LibraryDeepLink | null;
+  clearLibraryDeepLink: () => void;
+  openLibraryEditor: (options?: {
+    subTab?: 'topics' | 'cards';
+    topicId?: string;
+    editCardId?: string;
+    openNewCard?: boolean;
+  }) => void;
   flashcardMode: 'today' | 'topic';
   setFlashcardMode: (mode: 'today' | 'topic') => void;
   reviewSubMode: ReviewSubMode;
@@ -73,7 +95,10 @@ interface AppContextValue {
   startTodaySession: () => void;
   openTopicReview: (topicId: string) => void;
   openReviewSchedule: () => void;
-  openPracticeSkill: (subTab: PracticeSubTab | 'thinking' | 'translation', topicId?: string) => void;
+  openPracticeSkill: (
+    subTab: PracticeSubTab | 'thinking' | 'translation' | 'listening',
+    topicId?: string
+  ) => void;
   user: User | null;
   isSupabaseConfigured: boolean;
   syncStatus: SyncStatus;
@@ -92,7 +117,7 @@ interface AppContextValue {
   }) => Topic;
   updateTopic: (
     topicId: string,
-    patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color'>>
+    patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color' | 'category'>>
   ) => void;
   updateTopicSrsSchedule: (
     topicId: string,
@@ -200,6 +225,29 @@ interface AppContextValue {
     paragraphs: { en: string; vi: string }[];
   }) => BilingualArticleItem;
   deleteBilingualArticle: (id: string) => void;
+  addListeningVideo: (input: {
+    titleEn: string;
+    titleVi?: string;
+    channel: string;
+    category: string;
+    level: CefrLevel;
+    youtubeId?: string;
+    videoUrl?: string;
+    thumbnailUrl?: string;
+    durationLabel?: string;
+    durationSec?: number;
+    lines: ListeningSubtitleLine[];
+    vocabSuggestions?: ListeningVocabSuggestion[];
+  }) => ListeningVideoItem;
+  deleteListeningVideo: (id: string) => void;
+  saveListeningQuiz: (videoId: string, questions: ListeningQuizQuestion[]) => void;
+  markListeningLineDone: (
+    videoId: string,
+    kind: 'dictation' | 'shadowing',
+    lineId: string
+  ) => void;
+  saveListeningQuizScore: (videoId: string, scorePct: number) => void;
+  setListeningVideoStatus: (videoId: string, status: ListeningLessonStatus) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   exportBackup: () => void;
   importBackup: (rawJson: string) => void;
@@ -219,10 +267,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
+  const [libraryDeepLink, setLibraryDeepLink] = useState<LibraryDeepLink | null>(null);
   const [flashcardMode, setFlashcardMode] = useState<'today' | 'topic'>('today');
   const [reviewSubMode, setReviewSubMode] = useState<ReviewSubMode>('flashcard');
   const [reviewFocusActive, setReviewFocusActive] = useState<boolean>(false);
-  const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('translation');
+  const [practiceMainTab, setPracticeMainTab] = useState<PracticeMainTab>('thinking');
   const [practiceSubTab, setPracticeSubTab] = useState<PracticeSubTab>('learn');
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
@@ -502,7 +551,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateTopic = useCallback(
     (
       topicId: string,
-      patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color'>>
+      patch: Partial<Pick<Topic, 'title' | 'description' | 'courseId' | 'color' | 'category'>>
     ) => {
       const now = new Date().toISOString();
       setState((prev) => ({
@@ -857,6 +906,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         topicId: target.topicId,
         cardId: target.id,
         quality,
+        wasNew: target.totalReviews === 0,
         isCorrect,
         score: isCorrect ? 100 : 0,
         durationSec: durationSec && durationSec > 0 ? Math.min(durationSec, 600) : 8,
@@ -953,6 +1003,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sourceUrl: input.sourceUrl.trim(),
         contentText: input.contentText.trim(),
         linkedTopicId: topicId,
+        status: 'in-progress',
         speakTranscript: '',
         speakDurationSec: 0,
         rewriteText: '',
@@ -1136,6 +1187,164 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const addListeningVideo = useCallback(
+    (input: {
+      titleEn: string;
+      titleVi?: string;
+      channel: string;
+      category: string;
+      level: CefrLevel;
+      youtubeId?: string;
+      videoUrl?: string;
+      thumbnailUrl?: string;
+      durationLabel?: string;
+      durationSec?: number;
+      lines: ListeningSubtitleLine[];
+      vocabSuggestions?: ListeningVocabSuggestion[];
+    }) => {
+      const now = new Date().toISOString();
+      const item: ListeningVideoItem = {
+        id: makeId('lv-custom'),
+        titleEn: input.titleEn.trim(),
+        titleVi: input.titleVi?.trim() || input.titleEn.trim(),
+        channel: input.channel.trim() || 'Tự thêm',
+        category: input.category.trim() || 'Tự chọn',
+        level: input.level,
+        durationLabel: input.durationLabel?.trim() || 'Video',
+        durationSec: input.durationSec ?? 0,
+        youtubeId: input.youtubeId?.trim() || undefined,
+        videoUrl: input.videoUrl?.trim() || undefined,
+        thumbnailUrl:
+          input.thumbnailUrl?.trim() ||
+          (input.youtubeId
+            ? `https://img.youtube.com/vi/${input.youtubeId}/hqdefault.jpg`
+            : undefined),
+        lines: input.lines,
+        vocabSuggestions: input.vocabSuggestions ?? [],
+        isCustom: true,
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        listeningVideos: [item, ...prev.listeningVideos],
+        updatedAt: now,
+      }));
+      return item;
+    },
+    []
+  );
+
+  const deleteListeningVideo = useCallback((id: string) => {
+    setState((prev) => {
+      const nextProg = { ...prev.listeningProgress };
+      delete nextProg[id];
+      return {
+        ...prev,
+        listeningVideos: prev.listeningVideos.filter((v) => v.id !== id),
+        listeningProgress: nextProg,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
+  const saveListeningQuiz = useCallback((videoId: string, questions: ListeningQuizQuestion[]) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      listeningVideos: prev.listeningVideos.map((v) =>
+        v.id === videoId ? { ...v, quizQuestions: questions } : v
+      ),
+      updatedAt: now,
+    }));
+  }, []);
+
+  const markListeningLineDone = useCallback(
+    (videoId: string, kind: 'dictation' | 'shadowing', lineId: string) => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const cur = prev.listeningProgress[videoId] ?? {
+          videoId,
+          dictatedLineIds: [],
+          shadowedLineIds: [],
+          updatedAt: now,
+        };
+        const nextDictated =
+          kind === 'dictation'
+            ? Array.from(new Set([...cur.dictatedLineIds, lineId]))
+            : cur.dictatedLineIds;
+        const nextShadowed =
+          kind === 'shadowing'
+            ? Array.from(new Set([...cur.shadowedLineIds, lineId]))
+            : cur.shadowedLineIds;
+        return {
+          ...prev,
+          listeningProgress: {
+            ...prev.listeningProgress,
+            [videoId]: {
+              ...cur,
+              dictatedLineIds: nextDictated,
+              shadowedLineIds: nextShadowed,
+              updatedAt: now,
+            },
+          },
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
+
+  const saveListeningQuizScore = useCallback((videoId: string, scorePct: number) => {
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const cur = prev.listeningProgress[videoId] ?? {
+        videoId,
+        dictatedLineIds: [],
+        shadowedLineIds: [],
+        updatedAt: now,
+      };
+      return {
+        ...prev,
+        listeningProgress: {
+          ...prev.listeningProgress,
+          [videoId]: {
+            ...cur,
+            quizScorePct: scorePct,
+            updatedAt: now,
+          },
+        },
+        updatedAt: now,
+      };
+    });
+  }, []);
+
+  const setListeningVideoStatus = useCallback(
+    (videoId: string, status: ListeningLessonStatus) => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const cur = prev.listeningProgress[videoId] ?? {
+          videoId,
+          dictatedLineIds: [],
+          shadowedLineIds: [],
+          updatedAt: now,
+        };
+        return {
+          ...prev,
+          listeningProgress: {
+            ...prev.listeningProgress,
+            [videoId]: {
+              ...cur,
+              status,
+              updatedAt: now,
+            },
+          },
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
+
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setState((prev) => ({
       ...prev,
@@ -1175,9 +1384,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveTab('flashcards');
   }, []);
 
+  const clearLibraryDeepLink = useCallback(() => {
+    setLibraryDeepLink(null);
+  }, []);
+
+  const openLibraryEditor = useCallback(
+    (options?: {
+      subTab?: 'topics' | 'cards';
+      topicId?: string;
+      editCardId?: string;
+      openNewCard?: boolean;
+    }) => {
+      if (options?.topicId) {
+        setSelectedTopicId(options.topicId);
+      }
+      setLibraryDeepLink({
+        subTab: options?.subTab ?? 'cards',
+        topicId: options?.topicId,
+        editCardId: options?.editCardId,
+        openNewCard: options?.openNewCard,
+        nonce: Date.now(),
+      });
+      setActiveTab('library');
+    },
+    []
+  );
+
   const openPracticeSkill = useCallback(
-    (target: PracticeSubTab | 'thinking' | 'translation', topicId?: string) => {
+    (target: PracticeSubTab | 'thinking' | 'translation' | 'listening', topicId?: string) => {
       if (topicId) setSelectedTopicId(topicId);
+      if (target === 'listening') {
+        setActiveTab('listening');
+        return;
+      }
       if (target === 'thinking' || target === 'translation') {
         setPracticeMainTab(target);
         setActiveTab('practice');
@@ -1218,6 +1457,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedCourseId,
     selectedTopicId,
     setSelectedTopicId,
+    libraryDeepLink,
+    clearLibraryDeepLink,
+    openLibraryEditor,
     flashcardMode,
     setFlashcardMode,
     reviewSubMode,
@@ -1266,6 +1508,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     markTranslationCompleted,
     addBilingualArticle,
     deleteBilingualArticle,
+    addListeningVideo,
+    deleteListeningVideo,
+    saveListeningQuiz,
+    markListeningLineDone,
+    saveListeningQuizScore,
+    setListeningVideoStatus,
     updateSettings,
     exportBackup,
     importBackup,

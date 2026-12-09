@@ -2,8 +2,11 @@ import {
   AppDataState,
   Course,
   PracticeLog,
+  PracticeMode,
   PracticeSubTab,
   Topic,
+  TopicCategory,
+  TopicGroupKey,
   VocabCard,
 } from '../types';
 import {
@@ -52,13 +55,13 @@ export interface RepeatedMistakeItem {
   target: string;
   attempt: string;
   reason: string;
-  mode: PracticeSubTab | 'thinking' | 'translation' | 'flashcard';
+  mode: PracticeSubTab | 'thinking' | 'translation' | 'listening' | 'flashcard';
   topicId?: string;
   count: number;
   lastSeenAt: string;
 }
 
-const SKILL_LABELS: Record<PracticeSubTab | 'thinking' | 'translation', string> = {
+const SKILL_LABELS: Record<PracticeSubTab | 'thinking' | 'translation' | 'listening', string> = {
   learn: 'Kết hợp / Ghi nhớ',
   speaking: 'Speaking',
   conversation: 'Hội thoại',
@@ -68,10 +71,11 @@ const SKILL_LABELS: Record<PracticeSubTab | 'thinking' | 'translation', string> 
   dictation: 'Nghe Chép',
   translation: 'Luyện dịch',
   thinking: 'Luyện tư duy',
+  listening: 'Luyện nghe',
 };
 
 export function getSkillLabel(
-  mode: PracticeSubTab | 'thinking' | 'translation' | 'flashcard'
+  mode: PracticeSubTab | 'thinking' | 'translation' | 'listening' | 'flashcard'
 ): string {
   if (mode === 'flashcard') return 'Ôn thẻ SRS';
   return SKILL_LABELS[mode];
@@ -621,5 +625,466 @@ export function buildDeliberateInsights(
     weakestSkills,
     repeatedMistakes,
     recommendedAction,
+  };
+}
+
+export const TOPIC_GROUP_META: Record<
+  TopicGroupKey,
+  {
+    key: TopicGroupKey;
+    label: string;
+    shortLabel: string;
+    description: string;
+    defaultCategory: TopicCategory;
+  }
+> = {
+  review: {
+    key: 'review',
+    label: 'Nhóm riêng (Ôn thẻ)',
+    shortLabel: 'Nhóm riêng',
+    description: 'Các chủ đề từ vựng riêng phục vụ Ôn thẻ SRS và luyện kỹ năng.',
+    defaultCategory: 'custom',
+  },
+  deliberate: {
+    key: 'deliberate',
+    label: 'Từ báo / Paper / ... (Luyện chủ đích)',
+    shortLabel: 'Từ báo / Paper',
+    description: 'Các chủ đề trích xuất từ bài báo, paper, podcast/video trong Luyện tư duy.',
+    defaultCategory: 'thinking-studio',
+  },
+  translation: {
+    key: 'translation',
+    label: 'Từ hội thoại (Luyện dịch)',
+    shortLabel: 'Từ hội thoại',
+    description: 'Các chủ đề từ vựng, mẫu câu từ hội thoại và phần Luyện dịch.',
+    defaultCategory: 'translation',
+  },
+  listening: {
+    key: 'listening',
+    label: 'Từ luyện nghe (Listening)',
+    shortLabel: 'Từ luyện nghe',
+    description: 'Các chủ đề từ vựng được note và lưu trực tiếp từ video/podcast trong Luyện nghe.',
+    defaultCategory: 'listening',
+  },
+};
+
+export function getTopicGroupKey(category?: TopicCategory): TopicGroupKey {
+  if (category === 'thinking-studio') return 'deliberate';
+  if (category === 'translation') return 'translation';
+  if (category === 'listening') return 'listening';
+  return 'review';
+}
+
+export interface TopicStudySessionEntry {
+  id: string;
+  date: string;
+  startedAt: string;
+  endedAt: string;
+  mode: PracticeMode;
+  modeLabel: string;
+  kind: 'learn' | 'review' | 'mixed';
+  itemsCount: number;
+  durationSec: number;
+  accuracyPct: number | null;
+}
+
+export interface TopicStudyModeBreakdown {
+  mode: PracticeMode;
+  label: string;
+  sessionsCount: number;
+  itemsCount: number;
+}
+
+export interface TopicStudyStats {
+  topicId: string;
+  totalCards: number;
+  learnedCardsCount: number;
+  learnCount: number;
+  reviewCount: number;
+  totalSessions: number;
+  totalCardReviews: number;
+  retentionPct: number | null;
+  studyDaysCount: number;
+  lastStudiedAt: string | null;
+  modeBreakdown: TopicStudyModeBreakdown[];
+  recentSessions: TopicStudySessionEntry[];
+}
+
+const SESSION_GAP_MS = 20 * 60 * 1000;
+
+/**
+ * Computes study ("số lần học") and review ("số lần ôn") statistics per topic
+ * by grouping PracticeLog entries into sessions and combining card review counters.
+ */
+export function buildTopicStudyStatsMap(state: AppDataState): Map<string, TopicStudyStats> {
+  const cardsByTopic = new Map<string, VocabCard[]>();
+  const cardTopicMap = new Map<string, string>();
+  for (const c of state.cards) {
+    cardTopicMap.set(c.id, c.topicId);
+    const list = cardsByTopic.get(c.topicId) ?? [];
+    list.push(c);
+    cardsByTopic.set(c.topicId, list);
+  }
+
+  const logsByTopic = new Map<string, PracticeLog[]>();
+  for (const log of state.practiceLogs) {
+    const resolvedTopicId = log.topicId ?? (log.cardId ? cardTopicMap.get(log.cardId) : undefined);
+    if (!resolvedTopicId) continue;
+    const arr = logsByTopic.get(resolvedTopicId) ?? [];
+    arr.push(log);
+    logsByTopic.set(resolvedTopicId, arr);
+  }
+
+  const result = new Map<string, TopicStudyStats>();
+
+  for (const topic of state.topics) {
+    const topicCards = cardsByTopic.get(topic.id) ?? [];
+    const topicLogs = [...(logsByTopic.get(topic.id) ?? [])].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
+    const sessions: TopicStudySessionEntry[] = [];
+    let currentGroup: PracticeLog[] = [];
+
+    const flushGroup = (group: PracticeLog[]) => {
+      if (group.length === 0) return;
+      const first = group[0];
+      const last = group[group.length - 1];
+      const mode = first.mode;
+
+      let kind: TopicStudySessionEntry['kind'] = 'learn';
+      if (mode === 'flashcard') {
+        const hasNew = group.some((l) => l.wasNew === true);
+        const hasReview = group.some((l) => l.wasNew === false || l.wasNew === undefined);
+        if (hasNew && hasReview) kind = 'mixed';
+        else if (hasNew) kind = 'learn';
+        else kind = 'review';
+      }
+
+      const itemsCount = group.reduce((s, l) => s + (l.itemsCount || 1), 0);
+      const durationSec = group.reduce((s, l) => s + (l.durationSec ?? 0), 0);
+      const checked = group.filter((l) => typeof l.isCorrect === 'boolean' || typeof l.score === 'number');
+      const accuracyPct =
+        checked.length > 0
+          ? Math.round(
+              checked.reduce(
+                (s, l) => s + (typeof l.score === 'number' ? l.score : l.isCorrect ? 100 : 0),
+                0
+              ) / checked.length
+            )
+          : null;
+
+      sessions.push({
+        id: `${topic.id}-sess-${sessions.length + 1}`,
+        date: first.date || getBangkokDateString(first.createdAt),
+        startedAt: first.createdAt,
+        endedAt: last.createdAt,
+        mode,
+        modeLabel: getSkillLabel(mode),
+        kind,
+        itemsCount,
+        durationSec,
+        accuracyPct,
+      });
+    };
+
+    for (const log of topicLogs) {
+      if (currentGroup.length === 0) {
+        currentGroup.push(log);
+        continue;
+      }
+      const prev = currentGroup[currentGroup.length - 1];
+      const gapMs = new Date(log.createdAt).getTime() - new Date(prev.createdAt).getTime();
+      if (log.mode === prev.mode && log.date === prev.date && gapMs <= SESSION_GAP_MS) {
+        currentGroup.push(log);
+      } else {
+        flushGroup(currentGroup);
+        currentGroup = [log];
+      }
+    }
+    flushGroup(currentGroup);
+
+    const learnedCardsCount = topicCards.filter((c) => c.totalReviews > 0).length;
+    const totalCardReviews = topicCards.reduce((s, c) => s + c.totalReviews, 0);
+    const totalCorrect = topicCards.reduce((s, c) => s + c.correctCount, 0);
+    const retentionPct =
+      totalCardReviews > 0 ? Math.round((totalCorrect / totalCardReviews) * 100) : null;
+
+    let learnCount = sessions.filter((s) => s.kind === 'learn' || s.kind === 'mixed').length;
+    let reviewCount = sessions.filter((s) => s.kind === 'review' || s.kind === 'mixed').length;
+
+    const studyDates = new Set<string>(sessions.map((s) => s.date));
+    let lastStudiedAt: string | null =
+      sessions.length > 0 ? sessions[sessions.length - 1].endedAt : null;
+
+    for (const c of topicCards) {
+      if (c.lastReviewedAt) {
+        studyDates.add(getBangkokDateString(c.lastReviewedAt));
+        if (!lastStudiedAt || c.lastReviewedAt > lastStudiedAt) {
+          lastStudiedAt = c.lastReviewedAt;
+        }
+      }
+    }
+
+    // Fallback when cards were reviewed before logs existed or imported from backup
+    if (learnCount === 0 && learnedCardsCount > 0 && sessions.length === 0) {
+      learnCount = 1;
+    }
+    if (reviewCount === 0 && totalCardReviews > learnedCardsCount && sessions.length === 0) {
+      reviewCount = Math.max(1, studyDates.size);
+    }
+
+    const breakdownMap = new Map<PracticeMode, TopicStudyModeBreakdown>();
+    for (const s of sessions) {
+      const cur = breakdownMap.get(s.mode) ?? {
+        mode: s.mode,
+        label: s.modeLabel,
+        sessionsCount: 0,
+        itemsCount: 0,
+      };
+      cur.sessionsCount += 1;
+      cur.itemsCount += s.itemsCount;
+      breakdownMap.set(s.mode, cur);
+    }
+
+    result.set(topic.id, {
+      topicId: topic.id,
+      totalCards: topicCards.length,
+      learnedCardsCount,
+      learnCount,
+      reviewCount,
+      totalSessions: Math.max(sessions.length, learnCount + reviewCount > 0 ? 1 : 0),
+      totalCardReviews,
+      retentionPct,
+      studyDaysCount: studyDates.size,
+      lastStudiedAt,
+      modeBreakdown: Array.from(breakdownMap.values()).sort(
+        (a, b) => b.sessionsCount - a.sessionsCount
+      ),
+      recentSessions: [...sessions].reverse().slice(0, 25),
+    });
+  }
+
+  return result;
+}
+
+export interface ThreePillarSummary {
+  vocab: {
+    totalTopics: number;
+    totalCards: number;
+    masteredCards: number;
+    learningCards: number;
+    newCards: number;
+    dueTodayCount: number;
+    accuracyPct: number | null;
+    totalAttempts: number;
+    groupCounts: Record<TopicGroupKey, number>;
+  };
+  thinking: {
+    totalSessions: number;
+    inProgressCount: number;
+    completedCount: number;
+    archivedCount: number;
+    notedVocabCount: number;
+    translationDoneCount: number;
+    translationTotalCount: number;
+    practiceLogsCount: number;
+    avgScorePct: number | null;
+  };
+  listening: {
+    totalVideos: number;
+    myVideosCount: number;
+    inProgressCount: number;
+    completedCount: number;
+    archivedCount: number;
+    dictatedLines: number;
+    shadowedLines: number;
+    totalTrackedLines: number;
+    avgQuizScorePct: number | null;
+    listeningMinutes: number;
+  };
+}
+
+/**
+ * Computes dedicated tracking summaries for the 3 core learning pillars
+ * displayed on the Overview Dashboard: Vocabulary, Deliberate Thinking, and Listening.
+ */
+export function computeThreePillarSummary(
+  state: AppDataState,
+  selectedCourseId: string
+): ThreePillarSummary {
+  const scopedTopics =
+    selectedCourseId === 'all'
+      ? state.topics
+      : state.topics.filter((t) => t.courseId === selectedCourseId);
+  const topicIds = new Set(scopedTopics.map((t) => t.id));
+  const scopedCards = state.cards.filter((c) => topicIds.has(c.topicId));
+
+  const groupCounts: Record<TopicGroupKey, number> = {
+    review: 0,
+    deliberate: 0,
+    translation: 0,
+    listening: 0,
+  };
+  for (const t of scopedTopics) {
+    groupCounts[getTopicGroupKey(t.category)] += 1;
+  }
+
+  let masteredCards = 0;
+  let learningCards = 0;
+  let newCards = 0;
+  let dueTodayCount = 0;
+
+  for (const c of scopedCards) {
+    const stage = getCardStage(c);
+    if (isCardMastered(c) || stage === 'mastered') masteredCards += 1;
+    else if (stage === 'learning') learningCards += 1;
+    else newCards += 1;
+
+    if (isCardOverdue(c) || isCardDueTodayBangkok(c)) {
+      dueTodayCount += 1;
+    }
+  }
+
+  const vocabModes = new Set<PracticeMode>([
+    'flashcard',
+    'learn',
+    'game',
+    'reading',
+    'dictation',
+    'grammar',
+    'speaking',
+    'conversation',
+  ]);
+  const vocabLogs = state.practiceLogs.filter(
+    (l) =>
+      vocabModes.has(l.mode) &&
+      (selectedCourseId === 'all' || !l.courseId || l.courseId === selectedCourseId)
+  );
+  const scoredVocabLogs = vocabLogs.filter(
+    (l) => l.isCorrect !== undefined || l.score !== undefined
+  );
+  const vocabAccuracyPct =
+    scoredVocabLogs.length > 0
+      ? Math.round(
+          scoredVocabLogs.reduce((sum, l) => {
+            if (l.score !== undefined) return sum + l.score;
+            return sum + (l.isCorrect ? 100 : 0);
+          }, 0) / scoredVocabLogs.length
+        )
+      : null;
+
+  // 2. Thinking & Translation pillar
+  let inProgressThinking = 0;
+  let completedThinking = 0;
+  let archivedThinking = 0;
+  let notedVocabCount = 0;
+  for (const s of state.thinkingSessions) {
+    const st = s.status ?? 'in-progress';
+    if (st === 'completed') completedThinking += 1;
+    else if (st === 'archived') archivedThinking += 1;
+    else inProgressThinking += 1;
+    notedVocabCount += s.annotations?.length ?? 0;
+  }
+
+  const thinkingLogs = state.practiceLogs.filter(
+    (l) => l.mode === 'thinking' || l.mode === 'translation'
+  );
+  const scoredThinkingLogs = thinkingLogs.filter(
+    (l) => l.score !== undefined || l.isCorrect !== undefined
+  );
+  const avgThinkingScorePct =
+    scoredThinkingLogs.length > 0
+      ? Math.round(
+          scoredThinkingLogs.reduce((sum, l) => {
+            if (l.score !== undefined) return sum + l.score;
+            return sum + (l.isCorrect ? 100 : 0);
+          }, 0) / scoredThinkingLogs.length
+        )
+      : null;
+
+  // 3. Listening pillar
+  let myVideosCount = 0;
+  let inProgressListening = 0;
+  let completedListening = 0;
+  let archivedListening = 0;
+  let dictatedLines = 0;
+  let shadowedLines = 0;
+  let totalTrackedLines = 0;
+  const quizScores: number[] = [];
+
+  for (const v of state.listeningVideos) {
+    const prog = state.listeningProgress[v.id];
+    const hasActivity = Boolean(v.isCustom || prog);
+    if (hasActivity) {
+      myVideosCount += 1;
+      totalTrackedLines += v.lines.length;
+    }
+
+    const explicitStatus = prog?.status;
+    const isLineComplete =
+      v.lines.length > 0 &&
+      Boolean(
+        prog &&
+          (prog.dictatedLineIds.length >= v.lines.length ||
+            prog.shadowedLineIds.length >= v.lines.length)
+      );
+    const resolvedStatus =
+      explicitStatus ?? (isLineComplete ? 'completed' : prog ? 'in-progress' : undefined);
+
+    if (resolvedStatus === 'completed') completedListening += 1;
+    else if (resolvedStatus === 'archived') archivedListening += 1;
+    else if (resolvedStatus === 'in-progress' || v.isCustom) inProgressListening += 1;
+
+    if (prog) {
+      dictatedLines += prog.dictatedLineIds.length;
+      shadowedLines += prog.shadowedLineIds.length;
+      if (prog.quizScorePct !== undefined) {
+        quizScores.push(prog.quizScorePct);
+      }
+    }
+  }
+
+  const listeningLogs = state.practiceLogs.filter((l) => l.mode === 'listening');
+  const listeningSec = listeningLogs.reduce((sum, l) => sum + (l.durationSec ?? 25), 0);
+
+  return {
+    vocab: {
+      totalTopics: scopedTopics.length,
+      totalCards: scopedCards.length,
+      masteredCards,
+      learningCards,
+      newCards,
+      dueTodayCount,
+      accuracyPct: vocabAccuracyPct,
+      totalAttempts: vocabLogs.reduce((sum, l) => sum + (l.itemsCount || 1), 0),
+      groupCounts,
+    },
+    thinking: {
+      totalSessions: state.thinkingSessions.length,
+      inProgressCount: inProgressThinking,
+      completedCount: completedThinking,
+      archivedCount: archivedThinking,
+      notedVocabCount,
+      translationDoneCount: state.completedTranslationIds.length,
+      translationTotalCount: state.translationParagraphs.length,
+      practiceLogsCount: thinkingLogs.length,
+      avgScorePct: avgThinkingScorePct,
+    },
+    listening: {
+      totalVideos: state.listeningVideos.length,
+      myVideosCount,
+      inProgressCount: inProgressListening,
+      completedCount: completedListening,
+      archivedCount: archivedListening,
+      dictatedLines,
+      shadowedLines,
+      totalTrackedLines,
+      avgQuizScorePct:
+        quizScores.length > 0
+          ? Math.round(quizScores.reduce((a, b) => a + b, 0) / quizScores.length)
+          : null,
+      listeningMinutes: Math.round(listeningSec / 60),
+    },
   };
 }

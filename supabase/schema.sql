@@ -115,6 +115,9 @@ create table if not exists public.thinking_sessions (
 alter table public.thinking_sessions
   add column if not exists annotations jsonb default '[]'::jsonb;
 
+alter table public.thinking_sessions
+  add column if not exists status text default 'in-progress';
+
 alter table public.thinking_sessions enable row level security;
 grant select, insert, update, delete on table public.thinking_sessions to authenticated;
 

@@ -15,12 +15,14 @@ import {
   Maximize2,
   MessageSquare,
   Mic,
+  Pencil,
   PenTool,
   RotateCw,
   Shuffle,
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { FocusExpandBox } from '../common/FocusExpandBox';
 import { buildTodayCompletedSummary, buildTodaySessionQueue } from '../../lib/analytics';
 import { formatIntervalLabel, getDueCards, TOPIC_PRIORITY_PRESETS } from '../../lib/srs';
 import { speakText } from '../../lib/speech';
@@ -108,7 +110,7 @@ export const TopicsFlashcardTab: React.FC = () => {
     reviewFocusActive,
     setReviewFocusActive,
     reviewCard,
-    setActiveTab,
+    openLibraryEditor,
   } = useApp();
 
   const [studyScope, setStudyScope] = useState<'due' | 'all'>('all');
@@ -446,32 +448,39 @@ export const TopicsFlashcardTab: React.FC = () => {
   // =========================================================================
   if (reviewSubMode === 'schedule') {
     return (
-      <div className="stack-lg">
-        <div className="focus-session-bar">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setReviewSubMode('flashcard');
-              setReviewFocusActive(false);
-            }}
-          >
-            <ArrowLeft size={15} /> Quay lại Ôn thẻ
-          </button>
-          <strong>Sắp xếp &amp; Lịch học (Ngày / Tuần / Tháng)</strong>
-          <span />
-        </div>
+      <FocusExpandBox
+        title="Sắp xếp & Lịch học SRS"
+        subtitle="Theo Ngày / Tuần / Tháng"
+      >
+        {({ expandButton }) => (
+          <div className="stack-lg">
+            <div className="focus-session-bar">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setReviewSubMode('flashcard');
+                  setReviewFocusActive(false);
+                }}
+              >
+                <ArrowLeft size={15} /> Quay lại Ôn thẻ
+              </button>
+              <strong>Sắp xếp &amp; Lịch học (Ngày / Tuần / Tháng)</strong>
+              {expandButton}
+            </div>
 
-        <ReviewSchedulePlanner
-          onStartTodayFlashcards={() => {
-            setFlashcardMode('today');
-            setReviewSubMode('flashcard');
-            setReviewFocusActive(true);
-            setCardCursor(0);
-            setIsFlipped(false);
-          }}
-        />
-      </div>
+            <ReviewSchedulePlanner
+              onStartTodayFlashcards={() => {
+                setFlashcardMode('today');
+                setReviewSubMode('flashcard');
+                setReviewFocusActive(true);
+                setCardCursor(0);
+                setIsFlipped(false);
+              }}
+            />
+          </div>
+        )}
+      </FocusExpandBox>
     );
   }
 
@@ -480,52 +489,60 @@ export const TopicsFlashcardTab: React.FC = () => {
   // =========================================================================
   if (reviewFocusActive) {
     return (
-      <div className="stack-md">
-        <div className="focus-session-bar">
-          <div className="toolbar-group">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setReviewFocusActive(false)}
-            >
-              <ArrowLeft size={15} /> Quay lại
-            </button>
-            <span className="pill pill-blue">{activeModeMeta?.label}</span>
-            <span className="small-text muted-text">{scopeSummaryLabel}</span>
-          </div>
+      <FocusExpandBox
+        title={activeModeMeta?.label ?? 'Ôn thẻ'}
+        subtitle={scopeSummaryLabel}
+      >
+        {({ expandButton }) => (
+          <div key={`focus-${reviewSubMode}`} className="stack-md view-enter">
+            <div className="focus-session-bar">
+              <div className="toolbar-group">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setReviewFocusActive(false)}
+                >
+                  <ArrowLeft size={15} /> Quay lại
+                </button>
+                <span className="pill pill-blue">{activeModeMeta?.label}</span>
+                <span className="small-text muted-text">{scopeSummaryLabel}</span>
+              </div>
 
-          {reviewSubMode === 'flashcard' && (
-            <div className="toolbar-group">
-              <span className="small-text muted-text">
-                <Maximize2 size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Kích
-                thước:
-              </span>
-              <div className="segmented" aria-label="Kích thước Flashcard">
-                <button
-                  type="button"
-                  className={flashcardSize === 'sm' ? 'active' : ''}
-                  onClick={() => handleChangeFlashcardSize('sm')}
-                >
-                  Nhỏ
-                </button>
-                <button
-                  type="button"
-                  className={flashcardSize === 'md' ? 'active' : ''}
-                  onClick={() => handleChangeFlashcardSize('md')}
-                >
-                  Vừa
-                </button>
-                <button
-                  type="button"
-                  className={flashcardSize === 'lg' ? 'active' : ''}
-                  onClick={() => handleChangeFlashcardSize('lg')}
-                >
-                  Lớn
-                </button>
+              <div className="toolbar-group">
+                {reviewSubMode === 'flashcard' && (
+                  <>
+                    <span className="small-text muted-text">
+                      <Maximize2 size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Kích
+                      thước:
+                    </span>
+                    <div className="segmented" aria-label="Kích thước Flashcard">
+                      <button
+                        type="button"
+                        className={flashcardSize === 'sm' ? 'active' : ''}
+                        onClick={() => handleChangeFlashcardSize('sm')}
+                      >
+                        Nhỏ
+                      </button>
+                      <button
+                        type="button"
+                        className={flashcardSize === 'md' ? 'active' : ''}
+                        onClick={() => handleChangeFlashcardSize('md')}
+                      >
+                        Vừa
+                      </button>
+                      <button
+                        type="button"
+                        className={flashcardSize === 'lg' ? 'active' : ''}
+                        onClick={() => handleChangeFlashcardSize('lg')}
+                      >
+                        Lớn
+                      </button>
+                    </div>
+                  </>
+                )}
+                {expandButton}
               </div>
             </div>
-          )}
-        </div>
 
         {reviewSubMode === 'flashcard' && (
           <div className={`flashcard-stage size-${flashcardSize}`}>
@@ -676,20 +693,37 @@ export const TopicsFlashcardTab: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakText(currentCard.word, {
-                          lang: state.settings.ttsLang,
-                          rate: state.settings.ttsRate,
-                        });
-                      }}
-                      title="Phím tắt: A hoặc S"
-                    >
-                      <Volume2 size={16} /> Nghe từ (A)
-                    </button>
+                    <div className="toolbar-group">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openLibraryEditor({
+                            subTab: 'cards',
+                            topicId: currentCard.topicId,
+                            editCardId: currentCard.id,
+                          });
+                        }}
+                        title="Chỉnh sửa từ, nghĩa hoặc ví dụ của thẻ này"
+                      >
+                        <Pencil size={14} /> Sửa thẻ
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakText(currentCard.word, {
+                            lang: state.settings.ttsLang,
+                            rate: state.settings.ttsRate,
+                          });
+                        }}
+                        title="Phím tắt: A hoặc S"
+                      >
+                        <Volume2 size={16} /> Nghe từ (A)
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flashcard-word">{currentCard.word}</div>
@@ -908,7 +942,9 @@ export const TopicsFlashcardTab: React.FC = () => {
             onOpenFlashcardForCard={jumpToFlashcardTopic}
           />
         )}
-      </div>
+          </div>
+        )}
+      </FocusExpandBox>
     );
   }
 
@@ -916,7 +952,12 @@ export const TopicsFlashcardTab: React.FC = () => {
   // VIEW C: MÀN HÌNH CHỌN PHẠM VI & CHỌN CHỨC NĂNG ÔN THẺ (HUB)
   // =========================================================================
   return (
-    <div className="stack-lg">
+    <FocusExpandBox
+      title="Ôn thẻ & Chọn chế độ luyện tập"
+      subtitle={scopeSummaryLabel}
+    >
+      {({ expandButton }) => (
+        <div key={`hub-${flashcardMode}`} className="stack-lg view-enter">
       {/* Top Deck & Topic Selector */}
       <div className="toolbar-row">
         <div className="toolbar-group">
@@ -983,9 +1024,19 @@ export const TopicsFlashcardTab: React.FC = () => {
               <CalendarClock size={15} /> Chỉnh lịch SRS
             </button>
           )}
-          <button className="btn btn-secondary btn-sm" onClick={() => setActiveTab('library')}>
-            Mở Thư viện thêm thẻ
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() =>
+              openLibraryEditor({
+                subTab: 'cards',
+                topicId: selectedTopicId !== 'all' ? selectedTopicId : undefined,
+                openNewCard: true,
+              })
+            }
+          >
+            Thêm / Chỉnh sửa thẻ
           </button>
+          {expandButton}
         </div>
       </div>
 
@@ -1121,6 +1172,8 @@ export const TopicsFlashcardTab: React.FC = () => {
           onClose={() => setScheduleTopic(null)}
         />
       )}
-    </div>
+        </div>
+      )}
+    </FocusExpandBox>
   );
 };

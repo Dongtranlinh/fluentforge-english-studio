@@ -12,6 +12,7 @@ import {
   Globe,
   Link2,
   Newspaper,
+  Pencil,
   Shuffle,
   SlidersHorizontal,
   Sparkles,
@@ -39,6 +40,7 @@ export const TranslationStudioTab: React.FC = () => {
     deleteBilingualArticle,
     logPractice,
     setActiveTab,
+    openLibraryEditor,
   } = useApp();
 
   const [view, setView] = useState<ActiveTranslationView>({ kind: 'home' });
@@ -329,18 +331,41 @@ export const TranslationStudioTab: React.FC = () => {
             <span className="pill pill-soft">
               {activeSentence.topicName} • {activeSentence.level}
             </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                speakText(activeSentence.en, {
-                  lang: state.settings.ttsLang,
-                  rate: state.settings.ttsRate,
-                })
-              }
-            >
-              <Volume2 size={15} /> Nghe tiếng Anh
-            </button>
+            <div className="toolbar-group">
+              {activeSentence.id.startsWith('card-ts-') && (() => {
+                const sourceCardId = activeSentence.id.replace('card-ts-', '');
+                const sourceCard = state.cards.find((c) => c.id === sourceCardId);
+                if (!sourceCard) return null;
+                return (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      openLibraryEditor({
+                        subTab: 'cards',
+                        topicId: sourceCard.topicId,
+                        editCardId: sourceCard.id,
+                      })
+                    }
+                    title="Chỉnh sửa thẻ từ vựng gốc"
+                  >
+                    <Pencil size={14} /> Sửa thẻ gốc
+                  </button>
+                );
+              })()}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  speakText(activeSentence.en, {
+                    lang: state.settings.ttsLang,
+                    rate: state.settings.ttsRate,
+                  })
+                }
+              >
+                <Volume2 size={15} /> Nghe tiếng Anh
+              </button>
+            </div>
           </div>
           <div className="learn-meaning">{sourcePrompt}</div>
           {activeSentence.keywords.length > 0 && (

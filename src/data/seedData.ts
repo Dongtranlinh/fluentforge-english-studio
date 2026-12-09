@@ -1,4 +1,5 @@
 import { AppDataState } from '../types';
+import { INITIAL_LISTENING_VIDEOS } from './listeningData';
 
 export function createInitialSeedState(): AppDataState {
   const now = new Date().toISOString();
@@ -848,6 +849,8 @@ export function createInitialSeedState(): AppDataState {
         updatedAt: now,
       },
     ],
+    listeningVideos: INITIAL_LISTENING_VIDEOS,
+    listeningProgress: {},
     practiceLogs: [],
     settings: {
       theme: 'light',

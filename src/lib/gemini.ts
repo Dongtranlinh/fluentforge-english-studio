@@ -1,4 +1,12 @@
-import { IeltsDialogueItem, IeltsPart, ReadingPassage } from '../types';
+import {
+  CefrLevel,
+  IeltsDialogueItem,
+  IeltsPart,
+  ListeningQuizQuestion,
+  ListeningSubtitleLine,
+  ListeningVocabSuggestion,
+  ReadingPassage,
+} from '../types';
 
 export async function callGeminiPrompt(
   apiKey: string,
@@ -360,5 +368,136 @@ Return ONLY valid JSON without markdown fences in this exact shape:
             : 0,
         explanation: q.explanation ?? '',
       })),
+  };
+}
+
+export async function generateListeningQuizByAi(params: {
+  apiKey: string;
+  title: string;
+  level: CefrLevel;
+  transcriptText: string;
+}): Promise<ListeningQuizQuestion[]> {
+  if (!params.apiKey.trim()) {
+    throw new Error('Chưa có Gemini API Key. Hãy thêm Key trong phần Cài đặt để tự động tạo câu hỏi Quiz.');
+  }
+  if (!params.transcriptText.trim()) {
+    throw new Error('Video này chưa có phụ đề/transcript nên không thể tự động tạo câu hỏi Quiz.');
+  }
+
+  const prompt = `You are an English listening comprehension designer.
+Video Title: "${params.title}" (CEFR ${params.level})
+Transcript:
+"""
+${params.transcriptText.slice(0, 3200)}
+"""
+
+Task: Generate 5 multiple-choice listening comprehension questions based strictly on this transcript.
+- Questions and 3 options each in clear English matching CEFR ${params.level}.
+- Include a concise Vietnamese explanation for why the correct answer is right.
+Return ONLY valid JSON without markdown fences in this exact array shape:
+[
+  {
+    "question": "...",
+    "options": ["...", "...", "..."],
+    "correctIndex": 0,
+    "explanation": "Giải thích ngắn gọn bằng tiếng Việt..."
+  }
+]`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt, {
+    maxOutputTokens: 1600,
+    temperature: 0.5,
+  });
+
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    throw new Error('AI trả về định dạng JSON không hợp lệ khi tạo câu hỏi Quiz. Hãy thử lại.');
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('Không tạo được câu hỏi trắc nghiệm từ nội dung video này.');
+  }
+
+  const stamp = Date.now().toString(36);
+  const questions = (
+    parsed as {
+      question?: string;
+      options?: string[];
+      correctIndex?: number;
+      explanation?: string;
+    }[]
+  )
+    .filter((q) => q.question && Array.isArray(q.options) && q.options.length >= 2)
+    .map((q, idx) => ({
+      id: `lq-${stamp}-${idx}`,
+      question: q.question!.trim(),
+      options: q.options!.map((o) => String(o).trim()),
+      correctIndex:
+        typeof q.correctIndex === 'number' &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < q.options!.length
+          ? q.correctIndex
+          : 0,
+      explanation: q.explanation?.trim() ?? '',
+    }));
+
+  if (questions.length === 0) {
+    throw new Error('Danh sách câu hỏi AI tạo ra bị rỗng hoặc thiếu đáp án.');
+  }
+
+  return questions;
+}
+
+export async function enrichListeningTranscriptByAi(params: {
+  apiKey: string;
+  title: string;
+  rawLines: string[];
+}): Promise<{
+  titleVi: string;
+  lines: Pick<ListeningSubtitleLine, 'text' | 'translationVi' | 'ipa'>[];
+  vocabSuggestions: ListeningVocabSuggestion[];
+}> {
+  if (!params.apiKey.trim()) {
+    throw new Error('Chưa có Gemini API Key.');
+  }
+  const numbered = params.rawLines
+    .slice(0, 40)
+    .map((l, i) => `${i + 1}. ${l}`)
+    .join('\n');
+
+  const prompt = `Translate each numbered English subtitle line below into natural Vietnamese, provide a short Vietnamese title for "${params.title}", and extract 4-6 key vocabulary words/phrases.
+Lines:
+${numbered}
+
+Return ONLY valid JSON without markdown fences:
+{
+  "titleVi": "...",
+  "translations": ["Vietnamese line 1", "Vietnamese line 2"],
+  "vocabSuggestions": [
+    {"word": "...", "partOfSpeech": "noun|verb|adj|adv|phrase", "meaning": "...", "example": "..."}
+  ]
+}`;
+
+  const raw = await callGeminiPrompt(params.apiKey, prompt, {
+    maxOutputTokens: 2000,
+    temperature: 0.4,
+  });
+  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleaned) as {
+    titleVi?: string;
+    translations?: string[];
+    vocabSuggestions?: ListeningVocabSuggestion[];
+  };
+
+  return {
+    titleVi: parsed.titleVi?.trim() || params.title,
+    lines: params.rawLines.map((text, idx) => ({
+      text,
+      translationVi: parsed.translations?.[idx]?.trim() ?? '',
+    })),
+    vocabSuggestions: Array.isArray(parsed.vocabSuggestions) ? parsed.vocabSuggestions : [],
   };
 }

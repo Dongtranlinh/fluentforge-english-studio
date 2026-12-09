@@ -24,12 +24,15 @@ export interface TopicSrsSchedule {
   updatedAt?: string;
 }
 
+export type TopicCategory = 'core' | 'custom' | 'thinking-studio' | 'translation' | 'listening';
+export type TopicGroupKey = 'review' | 'deliberate' | 'translation' | 'listening';
+
 export interface Topic {
   id: string;
   courseId: string;
   title: string;
   description: string;
-  category: 'core' | 'thinking-studio' | 'custom';
+  category: TopicCategory;
   color: string;
   sourceSessionId?: string;
   srsSchedule?: TopicSrsSchedule;
@@ -145,6 +148,7 @@ export interface DictationItem {
 }
 
 export type ThinkingSourceType = 'podcast' | 'article' | 'video';
+export type ThinkingSessionStatus = 'in-progress' | 'completed' | 'archived';
 
 export type AnnotationStyle = 'highlight' | 'underline' | 'both';
 export type AnnotationColor = 'amber' | 'teal' | 'blue' | 'rose';
@@ -164,6 +168,7 @@ export interface ThinkingSession {
   sourceUrl: string;
   contentText: string;
   linkedTopicId: string;
+  status?: ThinkingSessionStatus;
   annotations?: TextAnnotation[];
   speakTranscript: string;
   speakDurationSec: number;
@@ -188,7 +193,67 @@ export type PracticeMode =
   | 'game'
   | 'dictation'
   | 'translation'
-  | 'thinking';
+  | 'thinking'
+  | 'listening';
+
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+export type ListeningModeTab = 'dictation' | 'shadowing' | 'quiz' | 'subtitles';
+
+export interface ListeningSubtitleLine {
+  id: string;
+  text: string;
+  translationVi: string;
+  ipa?: string;
+  startSec?: number;
+  endSec?: number;
+  properNouns?: string[];
+}
+
+export interface ListeningQuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface ListeningVocabSuggestion {
+  word: string;
+  phonetic?: string;
+  partOfSpeech?: PartOfSpeech;
+  meaning: string;
+  example?: string;
+}
+
+export interface ListeningVideoItem {
+  id: string;
+  titleEn: string;
+  titleVi: string;
+  channel: string;
+  category: string;
+  level: CefrLevel;
+  durationLabel: string;
+  durationSec: number;
+  youtubeId?: string;
+  videoUrl?: string;
+  thumbnailUrl?: string;
+  lines: ListeningSubtitleLine[];
+  vocabSuggestions: ListeningVocabSuggestion[];
+  quizQuestions?: ListeningQuizQuestion[];
+  isCustom?: boolean;
+  createdAt: string;
+}
+
+export type ListeningLessonStatus = 'in-progress' | 'completed' | 'archived';
+
+export interface ListeningProgressRecord {
+  videoId: string;
+  dictatedLineIds: string[];
+  shadowedLineIds: string[];
+  quizScorePct?: number;
+  status?: ListeningLessonStatus;
+  updatedAt: string;
+}
 
 export interface TranslationSentenceItem {
   id: string;
@@ -241,6 +306,7 @@ export interface PracticeLog {
   topicId?: string;
   cardId?: string;
   quality?: SrsQuality;
+  wasNew?: boolean;
   isCorrect?: boolean;
   score?: number;
   durationSec?: number;
@@ -274,12 +340,14 @@ export interface AppDataState {
   completedTranslationIds: string[];
   bilingualArticles: BilingualArticleItem[];
   thinkingSessions: ThinkingSession[];
+  listeningVideos: ListeningVideoItem[];
+  listeningProgress: Record<string, ListeningProgressRecord>;
   practiceLogs: PracticeLog[];
   settings: UserSettings;
   updatedAt: string;
 }
 
-export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'library' | 'settings';
+export type MainTab = 'dashboard' | 'flashcards' | 'practice' | 'listening' | 'library' | 'settings';
 export type PracticeMainTab = 'translation' | 'thinking';
 export type ReviewSubMode =
   | 'flashcard'

@@ -12,6 +12,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { FocusExpandBox } from '../common/FocusExpandBox';
 import { getSupabaseConfig } from '../../lib/supabase';
 
 export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAuth }) => {
@@ -71,8 +72,19 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
   };
 
   return (
-    <div className="stack-lg">
-      {statusMessage && (
+    <FocusExpandBox
+      title="Cài đặt & Sao lưu dữ liệu"
+      subtitle="Supabase Cloud, Xuất/Nhập JSON, TTS & Gemini AI"
+    >
+      {({ expandButton }) => (
+        <div className="stack-lg">
+          <div className="toolbar-row">
+            <div>
+              <strong className="small-text muted-text">Thiết lập hệ thống &amp; đồng bộ</strong>
+            </div>
+            {expandButton}
+          </div>
+          {statusMessage && (
         <div className="feedback-box is-success">
           <CheckCircle2 size={16} />
           <span>{statusMessage}</span>
@@ -280,6 +292,8 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
           </label>
         </div>
       </div>
-    </div>
+        </div>
+      )}
+    </FocusExpandBox>
   );
 };

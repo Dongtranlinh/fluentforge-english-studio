@@ -80,7 +80,7 @@ const Shell: React.FC = () => {
     { id: 'settings', label: 'Cài đặt', icon: <Settings size={18} /> },
   ];
 
-  const userInitials = user?.email ? user.email.slice(0, 2).toUpperCase() : 'FF';
+  const userInitials = user?.email ? user.email.slice(0, 2).toUpperCase() : 'ES';
 
   return (
     <div className={`app-shell ${sidebarHidden ? 'sidebar-collapsed' : ''}`}>
@@ -88,9 +88,9 @@ const Shell: React.FC = () => {
         <aside className="sidebar">
           <div className="toolbar-row" style={{ gap: '0.4rem' }}>
             <div className="brand">
-              <div className="brand-mark">F.</div>
+              <div className="brand-mark">ES</div>
               <div>
-                <strong>FluentForge</strong>
+                <strong>Eng Stu</strong>
                 <span>SRS &amp; Deliberate Practice</span>
               </div>
             </div>

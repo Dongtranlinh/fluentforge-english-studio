@@ -86,6 +86,8 @@ declare global {
       Player: new (
         el: HTMLElement | string,
         opts: {
+          width?: number | string;
+          height?: number | string;
           videoId: string;
           playerVars?: Record<string, number | string>;
           events?: {
@@ -533,6 +535,8 @@ export const ListeningStudioTab: React.FC = () => {
       ytMountRef.current.appendChild(playerHost);
 
       const player = new window.YT.Player(playerHost, {
+        width: '100%',
+        height: '100%',
         videoId: activeVideo.youtubeId!,
         playerVars: {
           rel: 0,
@@ -1445,7 +1449,7 @@ export const ListeningStudioTab: React.FC = () => {
             >
               <ArrowLeft size={14} /> Video
             </button>
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <strong className="listening-ws-title">{activeVideo.titleEn}</strong>
               <div className="small-text muted-text">
                 {activeVideo.channel} • {activeVideo.level} • {activeLines.length} câu

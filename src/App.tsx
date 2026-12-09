@@ -31,6 +31,7 @@ const Shell: React.FC = () => {
     state,
     activeTab,
     setActiveTab,
+    reviewFocusActive,
     setReviewFocusActive,
     selectedCourseId,
     startTodaySession,
@@ -71,15 +72,31 @@ const Shell: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab, reviewFocusActive]);
+
   const todayCount = buildTodaySessionQueue(state, selectedCourseId).allSessionCards.length;
 
-  const navItems: { id: MainTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'dashboard', label: 'Tổng quan', icon: <LayoutDashboard size={18} /> },
-    { id: 'flashcards', label: 'Ôn thẻ', icon: <Layers size={18} />, badge: todayCount || undefined },
-    { id: 'practice', label: 'Luyện tư duy', icon: <Brain size={18} /> },
-    { id: 'listening', label: 'Luyện nghe', icon: <Headphones size={18} /> },
-    { id: 'library', label: 'Thư viện', icon: <BookOpen size={18} /> },
-    { id: 'settings', label: 'Cài đặt', icon: <Settings size={18} /> },
+  const navItems: {
+    id: MainTab;
+    label: string;
+    mobileLabel: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }[] = [
+    { id: 'dashboard', label: 'Tổng quan', mobileLabel: 'Tổng quan', icon: <LayoutDashboard size={18} /> },
+    {
+      id: 'flashcards',
+      label: 'Ôn thẻ',
+      mobileLabel: 'Ôn thẻ',
+      icon: <Layers size={18} />,
+      badge: todayCount || undefined,
+    },
+    { id: 'practice', label: 'Luyện tư duy', mobileLabel: 'Tư duy', icon: <Brain size={18} /> },
+    { id: 'listening', label: 'Luyện nghe', mobileLabel: 'Nghe', icon: <Headphones size={18} /> },
+    { id: 'library', label: 'Thư viện', mobileLabel: 'Thư viện', icon: <BookOpen size={18} /> },
+    { id: 'settings', label: 'Cài đặt', mobileLabel: 'Cài đặt', icon: <Settings size={18} /> },
   ];
 
   const personalName = state.settings.personalName?.trim() || 'Cá nhân';
@@ -242,15 +259,20 @@ const Shell: React.FC = () => {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="mobile-nav">
+      <nav className="mobile-nav" aria-label="Điều hướng di động">
         {navItems.map((item) => (
           <button
             key={item.id}
             className={`mobile-nav-item ${activeTab === item.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => {
+              setActiveTab(item.id);
+              if (item.id === 'flashcards') {
+                setReviewFocusActive(false);
+              }
+            }}
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span>{item.mobileLabel}</span>
           </button>
         ))}
       </nav>

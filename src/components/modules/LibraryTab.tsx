@@ -109,7 +109,9 @@ export const LibraryTab: React.FC = () => {
   } = useApp();
 
   const [libraryTab, setLibraryTab] = useState<LibraryViewTab>('topics');
-  const [cardsLayout, setCardsLayout] = useState<CardsLayoutMode>('table');
+  const [cardsLayout, setCardsLayout] = useState<CardsLayoutMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 760 ? 'grid' : 'table'
+  );
   const [quickFlipRevealed, setQuickFlipRevealed] = useState(false);
   const [topicGroupFilter, setTopicGroupFilter] = useState<'all' | TopicGroupKey>('all');
   const [topicSearchQuery, setTopicSearchQuery] = useState('');

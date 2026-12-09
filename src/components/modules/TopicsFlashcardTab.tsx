@@ -130,6 +130,10 @@ export const TopicsFlashcardTab: React.FC = () => {
     return 'md';
   });
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [reviewSubMode, reviewFocusActive]);
+
   const handleChangeFlashcardSize = (size: FlashcardSize) => {
     setFlashcardSize(size);
     try {
@@ -1110,7 +1114,7 @@ export const TopicsFlashcardTab: React.FC = () => {
                     className="topic-dot"
                     style={{ backgroundColor: item.topic.color }}
                   />
-                  <span>{item.topic.title}</span>
+                  <span className="today-chip-title">{item.topic.title}</span>
                   <span className="today-chip-count">{item.total}</span>
                 </button>
               ))}

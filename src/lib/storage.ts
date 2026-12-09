@@ -219,6 +219,48 @@ function toSupabaseError(err: { message?: string; code?: string; hint?: string }
 }
 
 /**
+ * Returns true if the workspace still matches the untouched initial seed data
+ * (no reviews, no practice logs, no custom topics/cards/sessions/listening progress).
+ */
+export function isUntouchedSeedState(state: AppDataState): boolean {
+  const seed = createInitialSeedState();
+  if (state.practiceLogs.length > 0) return false;
+  if (state.completedTranslationIds.length > 0) return false;
+  if (Object.keys(state.listeningProgress).length > 0) return false;
+  if (state.courses.length !== seed.courses.length) return false;
+  if (state.topics.length !== seed.topics.length) return false;
+  if (state.cards.length !== seed.cards.length) return false;
+  if (state.thinkingSessions.length !== seed.thinkingSessions.length) return false;
+  if (state.cards.some((c) => c.totalReviews > 0 || c.repetitions > 0)) return false;
+  if (state.topics.some((t, i) => t.id !== seed.topics[i]?.id || t.title !== seed.topics[i]?.title)) {
+    return false;
+  }
+  if (state.thinkingSessions.some((s) => Boolean(s.speakTranscript || s.rewriteText))) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Lightweight check for the remote workspace `updated_at` timestamp.
+ */
+export async function fetchRemoteWorkspaceTimestamp(
+  client: SupabaseClient,
+  userId: string
+): Promise<string | null> {
+  const { data, error } = await client
+    .from('user_workspaces')
+    .select('updated_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw toSupabaseError(error);
+  }
+  return typeof data?.updated_at === 'string' ? data.updated_at : null;
+}
+
+/**
  * Syncs full user workspace state with Supabase (`user_workspaces` table).
  * Also mirrors topics, vocab_cards, and thinking_sessions into relational tables for SQL querying.
  */
@@ -251,10 +293,12 @@ export async function pushStateToSupabase(
   client: SupabaseClient,
   userId: string,
   state: AppDataState
-): Promise<void> {
+): Promise<string> {
+  const syncStamp = new Date().toISOString();
   // Never store sensitive local-only keys in remote snapshot unless desired; strip geminiApiKey for safety
   const sanitizedState: AppDataState = {
     ...state,
+    updatedAt: state.updatedAt || syncStamp,
     settings: {
       ...state.settings,
       geminiApiKey: '',
@@ -267,7 +311,7 @@ export async function pushStateToSupabase(
     {
       user_id: userId,
       state_json: sanitizedState,
-      updated_at: new Date().toISOString(),
+      updated_at: syncStamp,
     },
     { onConflict: 'user_id' }
   );
@@ -275,26 +319,28 @@ export async function pushStateToSupabase(
     throw toSupabaseError(workspaceErr);
   }
 
-  // Mirror core entities into relational tables so user can inspect/query directly in Supabase Table Editor
-  const { error: topicsUpsertErr } =
-    state.topics.length > 0
-      ? await client.from('topics').upsert(
-          state.topics.map((t) => ({
-            id: t.id,
-            user_id: userId,
-            title: t.title,
-            description: t.description,
-            category: t.category,
-            color: t.color,
-            source_session_id: t.sourceSessionId ?? null,
-            created_at: t.createdAt,
-          })),
-          { onConflict: 'id' }
-        )
-      : { error: null };
-  if (topicsUpsertErr) {
-    throw toSupabaseError(topicsUpsertErr);
-  }
+  // Mirror core entities into relational tables (best-effort so mirror errors never block primary sync)
+  try {
+    const { error: topicsUpsertErr } =
+      state.topics.length > 0
+        ? await client.from('topics').upsert(
+            state.topics.map((t) => ({
+              id: t.id,
+              user_id: userId,
+              course_id: t.courseId,
+              title: t.title,
+              description: t.description,
+              category: t.category,
+              color: t.color,
+              source_session_id: t.sourceSessionId ?? null,
+              created_at: t.createdAt,
+            })),
+            { onConflict: 'id' }
+          )
+        : { error: null };
+    if (topicsUpsertErr) {
+      throw toSupabaseError(topicsUpsertErr);
+    }
 
   const { data: remoteTopics } = await client.from('topics').select('id').eq('user_id', userId);
   if (remoteTopics) {
@@ -415,4 +461,9 @@ export async function pushStateToSupabase(
         .in('id', removedSessionIds);
     }
   }
+  } catch (mirrorErr) {
+    console.warn('Supabase relational mirror sync skipped:', mirrorErr);
+  }
+
+  return syncStamp;
 }

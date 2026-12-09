@@ -39,6 +39,8 @@ import {
 } from '../lib/supabase';
 import {
   exportStateAsJson,
+  fetchRemoteWorkspaceTimestamp,
+  isUntouchedSeedState,
   loadLocalState,
   parseImportedBackupJson,
   pullStateFromSupabase,
@@ -306,6 +308,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const skipNextAutoPushRef = useRef(false);
   const hasPulledInitialRef = useRef(false);
   const lastCloudPullAtRef = useRef(0);
+  const lastKnownCloudStampRef = useRef<string | null>(null);
+  const cloudSyncBusyRef = useRef(false);
   const skipNextLanPushRef = useRef(false);
   const lanInitializedRef = useRef(false);
   const stateRef = useRef(state);
@@ -478,10 +482,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const mergeRemoteIntoLocal = useCallback((remote: AppDataState, forcePull = false): boolean => {
     const local = stateRef.current;
+    const localUntouched = isUntouchedSeedState(local);
+    const remoteUntouched = isUntouchedSeedState(remote);
     const localTime = new Date(local.updatedAt).getTime();
     const remoteTime = new Date(remote.updatedAt).getTime();
-    if (forcePull || (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime > localTime))) {
+
+    const shouldApply =
+      forcePull ||
+      (localUntouched && !remoteUntouched) ||
+      (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime > localTime));
+
+    if (shouldApply) {
       skipNextAutoPushRef.current = true;
+      lastKnownCloudStampRef.current = remote.updatedAt;
       setState({
         ...remote,
         settings: {
@@ -496,34 +509,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   }, []);
 
-  // Pull from Supabase automatically upon login & when returning to tab
+  // Pull from Supabase automatically upon login, on tab return, and every 10s while visible
   useEffect(() => {
     if (!supabase || !userId) {
       hasPulledInitialRef.current = false;
+      lastKnownCloudStampRef.current = null;
       return;
     }
     let active = true;
     setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
 
     const runCloudSync = async (isInitial: boolean) => {
+      if (cloudSyncBusyRef.current) return;
+      cloudSyncBusyRef.current = true;
       try {
         lastCloudPullAtRef.current = Date.now();
+
+        if (!isInitial) {
+          const remoteStamp = await fetchRemoteWorkspaceTimestamp(supabase, userId);
+          if (!active) return;
+          if (!remoteStamp || remoteStamp === lastKnownCloudStampRef.current) {
+            return;
+          }
+          const stampTime = new Date(remoteStamp).getTime();
+          const localTime = new Date(stateRef.current.updatedAt).getTime();
+          if (
+            !isUntouchedSeedState(stateRef.current) &&
+            Number.isFinite(stampTime) &&
+            Number.isFinite(localTime) &&
+            stampTime <= localTime
+          ) {
+            lastKnownCloudStampRef.current = remoteStamp;
+            return;
+          }
+        }
+
         const remote = await pullStateFromSupabase(supabase, userId);
         if (!active) return;
         hasPulledInitialRef.current = true;
 
         if (remote) {
+          lastKnownCloudStampRef.current = remote.updatedAt;
           const appliedRemote = mergeRemoteIntoLocal(remote, false);
           if (!appliedRemote && isInitial) {
-            const localTime = new Date(stateRef.current.updatedAt).getTime();
+            const local = stateRef.current;
+            const localTime = new Date(local.updatedAt).getTime();
             const remoteTime = new Date(remote.updatedAt).getTime();
-            if (Number.isFinite(localTime) && Number.isFinite(remoteTime) && localTime > remoteTime) {
-              await pushStateToSupabase(supabase, userId, stateRef.current);
+            if (
+              !isUntouchedSeedState(local) &&
+              Number.isFinite(localTime) &&
+              Number.isFinite(remoteTime) &&
+              localTime > remoteTime
+            ) {
+              const stamp = await pushStateToSupabase(supabase, userId, local);
+              lastKnownCloudStampRef.current = stamp;
             }
           }
         } else if (isInitial) {
           // Brand-new cloud account: push initial local workspace immediately
-          await pushStateToSupabase(supabase, userId, stateRef.current);
+          const stamp = await pushStateToSupabase(supabase, userId, stateRef.current);
+          lastKnownCloudStampRef.current = stamp;
         }
 
         if (!active) return;
@@ -547,6 +592,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isSyncing: false,
           error: msg,
         }));
+      } finally {
+        cloudSyncBusyRef.current = false;
       }
     };
 
@@ -554,16 +601,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const onReturnToTab = () => {
       if (document.hidden || !hasPulledInitialRef.current) return;
-      if (Date.now() - lastCloudPullAtRef.current < 5000) return;
+      if (Date.now() - lastCloudPullAtRef.current < 3000) return;
       void runCloudSync(false);
     };
 
+    const pollId = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine && hasPulledInitialRef.current) {
+        void runCloudSync(false);
+      }
+    }, 10000);
+
     window.addEventListener('focus', onReturnToTab);
+    window.addEventListener('online', onReturnToTab);
     document.addEventListener('visibilitychange', onReturnToTab);
 
     return () => {
       active = false;
+      window.clearInterval(pollId);
       window.removeEventListener('focus', onReturnToTab);
+      window.removeEventListener('online', onReturnToTab);
       document.removeEventListener('visibilitychange', onReturnToTab);
     };
   }, [supabase, userId, mergeRemoteIntoLocal]);
@@ -578,6 +634,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const remote = await pullStateFromSupabase(supabase, user.id);
       let applied = false;
       if (remote) {
+        lastKnownCloudStampRef.current = remote.updatedAt;
         applied = mergeRemoteIntoLocal(remote, true);
       }
       setSyncStatus({
@@ -611,7 +668,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       skipNextAutoPushRef.current = true;
       setState(nextState);
-      await pushStateToSupabase(supabase, user.id, nextState);
+      const stamp = await pushStateToSupabase(supabase, user.id, nextState);
+      lastKnownCloudStampRef.current = stamp;
       setSyncStatus({
         mode: 'cloud',
         isSyncing: false,
@@ -641,7 +699,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = window.setTimeout(() => {
       setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
       pushStateToSupabase(supabase, user.id, state)
-        .then(() => {
+        .then((stamp) => {
+          lastKnownCloudStampRef.current = stamp;
           setSyncStatus({
             mode: 'cloud',
             isSyncing: false,

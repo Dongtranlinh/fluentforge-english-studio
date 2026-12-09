@@ -32,11 +32,13 @@ import { TopicsStatusTable } from './dashboard/TopicsStatusTable';
 interface DashboardTabProps {
   isSidebarHidden?: boolean;
   onShowSidebar?: () => void;
+  onOpenSync?: () => void;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
   isSidebarHidden = false,
   onShowSidebar,
+  onOpenSync,
 }) => {
   const {
     state,
@@ -74,7 +76,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const syncLabel = useMemo(() => {
     if (!user) {
-      return lanSyncConnected ? 'Đã đồng bộ LAN (PC ↔ ĐT)' : 'Cá nhân · Lưu trên máy';
+      return lanSyncConnected ? 'Đã đồng bộ LAN (PC ↔ ĐT)' : 'Chưa đồng bộ Cloud';
     }
     if (syncStatus.isSyncing) return 'Đang lưu...';
     if (syncStatus.error) return 'Lỗi đồng bộ';
@@ -84,7 +86,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         minute: '2-digit',
         timeZone: 'Asia/Bangkok',
       });
-      return `Đã lưu ${hhmm}`;
+      return `Cloud ${hhmm}`;
     }
     return 'Đã kết nối Cloud';
   }, [user, lanSyncConnected, syncStatus]);
@@ -134,14 +136,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          <span
+          <button
+            type="button"
+            onClick={onOpenSync}
             className={`pill ${
-              syncStatus.error ? 'pill-rose' : user || lanSyncConnected ? 'pill-teal' : 'pill-soft'
+              syncStatus.error
+                ? 'pill-rose'
+                : user || lanSyncConnected
+                  ? 'pill-teal'
+                  : 'pill-amber'
             }`}
-            title={syncStatus.error ?? undefined}
+            style={{ border: 'none', cursor: onOpenSync ? 'pointer' : 'default' }}
+            title={
+              syncStatus.error ??
+              (user ? 'Bấm để xem hoặc đồng bộ Cloud ngay' : 'Bấm để đăng nhập Supabase Cloud')
+            }
           >
             {syncLabel}
-          </span>
+          </button>
         </div>
       </header>
 

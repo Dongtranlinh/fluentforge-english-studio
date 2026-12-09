@@ -162,7 +162,7 @@ const Shell: React.FC = () => {
                   ? user.email
                   : lanSyncConnected
                     ? 'Đồng bộ LAN (PC ↔ ĐT)'
-                    : 'Lưu tự động trên máy'}
+                    : 'Chưa bật Cloud (Nhấn để đăng nhập)'}
               </span>
             </div>
           </button>
@@ -233,7 +233,9 @@ const Shell: React.FC = () => {
 
               <button className="avatar-pill" onClick={() => setModalMode('profile')}>
                 <span className="avatar-circle">{userInitials}</span>
-                <span className="hide-mobile">{user ? 'Tài khoản' : personalName}</span>
+                <span className="hide-mobile">
+                  {user ? personalName : 'Chưa đồng bộ Cloud'}
+                </span>
               </button>
             </div>
           </header>
@@ -245,6 +247,7 @@ const Shell: React.FC = () => {
               <DashboardTab
                 isSidebarHidden={sidebarHidden}
                 onShowSidebar={toggleSidebar}
+                onOpenSync={() => setModalMode(user ? 'profile' : 'supabase-auth')}
               />
             )}
             {activeTab === 'flashcards' && <TopicsFlashcardTab />}

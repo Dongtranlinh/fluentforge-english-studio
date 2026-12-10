@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Cloud, Download, RefreshCw, Settings, User, X } from 'lucide-react';
+import { Check, Cloud, Copy, Download, ExternalLink, RefreshCw, Settings, User, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { CANONICAL_WEB_URL, getPublicAppUrl, isLocalOrLanHost } from '../../lib/supabase';
 
 export const PersonalProfileModal: React.FC<{
   onClose: () => void;
@@ -22,6 +23,19 @@ export const PersonalProfileModal: React.FC<{
   const [savedNotice, setSavedNotice] = useState('');
   const [errorNotice, setErrorNotice] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const isLocalHost =
+    typeof window !== 'undefined' && isLocalOrLanHost(window.location.hostname);
+  const publicUrl = getPublicAppUrl();
+
+  const handleCopyWebLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      setSavedNotice(`Đã copy link web dùng chung mọi thiết bị: ${publicUrl}`);
+      setErrorNotice('');
+    } catch {
+      window.prompt('Copy link truy cập trên cả laptop & điện thoại:', publicUrl);
+    }
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,6 +210,28 @@ export const PersonalProfileModal: React.FC<{
               >
                 <RefreshCw size={14} /> {syncing ? 'Đang đồng bộ...' : 'Lấy dữ liệu máy này làm chuẩn'}
               </button>
+            </div>
+          )}
+
+          {isLocalHost && (
+            <div className="feedback-box is-warning stack-sm">
+              <div className="small-text">
+                Bạn đang dùng bản cục bộ (<code>localhost/LAN</code>). Hãy mở đúng{' '}
+                <strong>1 link Git chuẩn</strong> trên cả laptop và điện thoại để dùng mọi nơi (kể cả 4G):
+              </div>
+              <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                <a
+                  href={CANONICAL_WEB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary btn-sm"
+                >
+                  <ExternalLink size={13} /> Mở link Git chuẩn
+                </a>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={handleCopyWebLink}>
+                  <Copy size={13} /> Copy link
+                </button>
+              </div>
             </div>
           )}
 

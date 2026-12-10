@@ -4,12 +4,17 @@
 Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Repetition (SM-2) và Deliberate Practice, hỗ trợ đa khóa học (Course), Luyện tư duy, Luyện dịch, Luyện nghe video/podcast, đồng bộ Supabase Cloud, sao lưu JSON và deploy GitHub Pages.
 
 ## 2. Việc đã xong
-- Môi trường Windows: Node.js & npm tại ổ D; đã pass `npm run build` (`tsc -b && vite build`, `dist/assets/index-*.js` ~1,389.08 kB, CSS ~68.12 kB).
-- Tên web & thương hiệu: đã cập nhật tiêu đề/nhãn hiển thị thành **Eng Stu** (`index.html`, `src/App.tsx`), giữ nguyên các `localStorage` key cũ để tương thích dữ liệu.
-- **Kết nối & Đồng bộ (Laptop ở nhà + Điện thoại 4G)**:
+- Môi trường Windows: Node.js & npm tại ổ D; đã pass `npm run build` (`tsc -b && vite build`, `dist/assets/index-BLXxjUwN.js` ~1,400.93 kB, CSS ~68.12 kB).
+- Tên web & thương hiệu: đã cập nhật tiêu đề/nhãn hiển thị thành **Eng Stu** (`index.html`, `src/App.tsx`), bổ sung SVG favicon + `theme-color` trong `index.html`, giữ nguyên các `localStorage` key cũ để tương thích dữ liệu.
+- **Kết nối & Đồng bộ (Laptop ở nhà + Điện thoại 4G — 1 link Git dùng chung)**:
   - Cấu hình sẵn Supabase mặc định (`https://vencxcylcpddgylgtnta.supabase.co` + publishable key trong `src/lib/supabase.ts` và `.env` cục bộ) để dùng đúng 1 link GitHub Pages `https://dongtranlinh.github.io/fluentforge-english-studio/` trên mọi thiết bị.
-  - Đăng nhập Supabase **1 lần** trên mỗi thiết bị (`persistSession: true`), tự động kéo bản mới nhất khi quay lại tab (`focus`/`visibilitychange`), sửa mốc `updatedAt` của dữ liệu mẫu gốc (`2025-01-01T00:00:00.000Z` trong `seedData.ts`), thêm `pullNow`, link cài đặt nhanh `#sb=...` và `PersonalProfileModal.tsx`.
-  - Hỗ trợ thêm đồng bộ LAN tự động (`/api/workspace` trong `vite.config.ts`, `src/lib/localSync.ts`, `.local-data/` trong `.gitignore`) khi chạy dev/preview trên mạng nội bộ.
+  - Đã đẩy commit `be5c4fb` lên `main`: sửa đồng bộ 2 chiều (`isUntouchedSeedState()` tránh dữ liệu mẫu ghi đè Cloud, kiểm tra `updated_at` mỗi 10s + `focus`/`visibilitychange`/`online`, tách lỗi bảng phụ để không chặn `user_workspaces`, hiển thị nút `Chưa đồng bộ Cloud` / `Cloud HH:mm` ngay trên Dashboard & Topbar).
+  - Đã hoàn thiện sửa lỗi link truy cập đa thiết bị & đồng bộ Cloud (deploy lên `main` cho GitHub Pages):
+    - `src/lib/supabase.ts`: chuẩn hóa `CANONICAL_WEB_URL` + `getPublicAppUrl()` (luôn trả về `https://dongtranlinh.github.io/fluentforge-english-studio/` khi chia sẻ từ `localhost`/LAN để tránh dính link `localhost` trên điện thoại); tự bỏ ngoặc kép/khoảng trắng, bỏ qua placeholder (`your-project-id`) và fallback về cấu hình mặc định nếu URL tùy chỉnh không hợp lệ; bổ sung `testSupabaseConnection()` & `diagnoseSupabaseConnectivity()`.
+    - `src/lib/localSync.ts`: chặn cả `fetchLanWorkspace()` và `pushLanWorkspace()` trên các host tĩnh (`*.github.io`, `*.netlify.app`, `*.vercel.app`, `*.pages.dev`, ...) để không gọi `./api/workspace` gây lỗi 404.
+    - `src/lib/storage.ts`: mở rộng `isUntouchedSeedState()` kiểm tra thêm `listeningVideos`, `bilingualArticles`, `translationParagraphs`, `translationSentences`, `customClozeItems`.
+    - `src/context/AppContext.tsx`: thêm `hasPendingLocalPushRef` để tự đẩy bù các thay đổi cục bộ nếu trước đó mất mạng/4G chập chờn; flush auto-push ngay khi tab bị ẩn hoặc thoát trang trên mobile (`visibilitychange` + `pagehide`); kéo Cloud sạch khi không có sửa cục bộ (tránh lệch đồng hồ giữa 2 máy); retry 1 lần khi đăng nhập gặp lỗi mạng tạm thời; gắn `emailRedirectTo: getPublicAppUrl()` khi đăng ký.
+    - `src/components/auth/AuthModal.tsx`, `src/components/settings/SettingsBackupTab.tsx`, `src/components/auth/PersonalProfileModal.tsx`: hiển thị cảnh báo & nút mở/copy đúng 1 link Git chuẩn nếu đang mở từ `localhost`/LAN; nút **Copy link dùng chung (Laptop ↔ ĐT)** luôn tạo link công khai; nút **Kiểm tra kết nối Cloud** chẩn đoán lỗi kết nối thực tế và **Khôi phục cấu hình mặc định** khi có override cũ.
 - **Tối ưu giao diện điện thoại (`390×844`)**:
   - Đã kiểm thử thực tế toàn bộ 6 mục & các modal trên viewport `390×844` (`0` tràn ngang toàn trang).
   - Rút gọn nhãn thanh điều hướng dưới (`Tổng quan · Ôn thẻ · Tư duy · Nghe · Thư viện · Cài đặt`), đưa toàn bộ `@media` về cuối `src/styles/app.css` để sửa lỗi **3 phần học** bị dính 3 cột trên mobile, sửa `.dashboard-topbar`, cho phép `.segmented` tự xuống dòng, ẩn badge phím tắt desktop trên mobile, giữ nút đóng modal `×` ở góc trên bên phải, tự cuộn lên đầu trang khi đổi tab, và mặc định mở **Thẻ (`grid`)** trong Thư viện trên mobile.
@@ -40,8 +45,10 @@ Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Re
 - GitHub Pages deploy workflow tại `.github/workflows/deploy.yml` (repo `https://github.com/Dongtranlinh/fluentforge-english-studio`, nhánh `main`).
 
 ## 3. Việc đang dở / Cần kiểm tra thực tế
+- Sau khi GitHub Actions deploy xong bản mới tại `https://dongtranlinh.github.io/fluentforge-english-studio/`:
+  - Mở đúng 1 link `https://dongtranlinh.github.io/fluentforge-english-studio/` trên cả Laptop và Điện thoại (4G).
+  - Nếu thiết bị nào từng báo `"Failed to fetch"`, bấm **Kiểm tra kết nối Cloud** / **Khôi phục cấu hình Cloud mặc định** trong modal Đăng nhập (hoặc Cài đặt) để xác nhận kết nối tới `vencxcylcpddgylgtnta.supabase.co` và đăng nhập cùng 1 tài khoản để test đồng bộ 2 chiều thực tế.
 - Chưa kiểm thử trực tiếp với **YouTube video đang phát thực tế** & **Gemini API Key thật** cho các luồng **Luyện nghe** (AI Quiz, AI Enrich) và **Hội thoại IELTS / Đọc hiểu AI**.
-- Chưa test thực tế đăng nhập/đồng bộ 2 chiều trên điện thoại bằng tài khoản Supabase thật sau khi deploy bản mobile mới.
 - (Tùy chọn) Nếu muốn URL GitHub Pages đổi từ `/fluentforge-english-studio/` sang `/eng-stu/`, đổi tên repository trên GitHub Settings → `eng-stu` rồi chạy lại workflow Actions.
 
 ## 4. Quyết định đã chốt
@@ -57,7 +64,7 @@ Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Re
 - Quy ước từ người dùng: **chỉ `git push` khi người dùng yêu cầu**.
 
 ## 6. Bước tiếp theo gợi ý
-1. Đăng nhập cùng 1 tài khoản Supabase trên Laptop và Điện thoại tại `https://dongtranlinh.github.io/fluentforge-english-studio/` để xác nhận đồng bộ dữ liệu thực tế qua 4G và kiểm tra giao diện mobile trên điện thoại thật.
+1. Mở đúng 1 link `https://dongtranlinh.github.io/fluentforge-english-studio/` trên cả Laptop và Điện thoại, đăng nhập cùng 1 tài khoản Supabase (dùng **Kiểm tra kết nối Cloud** nếu mạng/extension báo lỗi) để xác nhận đồng bộ 2 chiều qua Wi-Fi và 4G.
 2. Test phát YouTube thực tế và các tính năng Gemini AI (Quiz, Enrich, Hội thoại IELTS) bằng API Key thật.
 3. (Tùy chọn) Code-split các tab lớn (`ListeningStudioTab`, `LibraryTab`, `ThinkingStudioTab`) bằng `React.lazy` để giảm cảnh báo bundle size của Vite.
 

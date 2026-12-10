@@ -231,6 +231,11 @@ export function isUntouchedSeedState(state: AppDataState): boolean {
   if (state.topics.length !== seed.topics.length) return false;
   if (state.cards.length !== seed.cards.length) return false;
   if (state.thinkingSessions.length !== seed.thinkingSessions.length) return false;
+  if (state.listeningVideos.length !== seed.listeningVideos.length) return false;
+  if (state.bilingualArticles.length !== seed.bilingualArticles.length) return false;
+  if (state.translationParagraphs.length !== seed.translationParagraphs.length) return false;
+  if (state.translationSentences.length !== seed.translationSentences.length) return false;
+  if (state.customClozeItems.length !== seed.customClozeItems.length) return false;
   if (state.cards.some((c) => c.totalReviews > 0 || c.repetitions > 0)) return false;
   if (state.topics.some((t, i) => t.id !== seed.topics[i]?.id || t.title !== seed.topics[i]?.title)) {
     return false;

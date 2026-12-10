@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   CheckCircle2,
   Cloud,
   Copy,
   Database,
   Download,
+  ExternalLink,
   KeyRound,
   LogOut,
   RefreshCw,
@@ -14,7 +16,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { FocusExpandBox } from '../common/FocusExpandBox';
-import { encodeSupabaseShareHash, getSupabaseConfig } from '../../lib/supabase';
+import {
+  CANONICAL_WEB_URL,
+  diagnoseSupabaseConnectivity,
+  encodeSupabaseShareHash,
+  getPublicAppUrl,
+  getSupabaseConfig,
+  isLocalOrLanHost,
+} from '../../lib/supabase';
 
 export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAuth }) => {
   const {
@@ -33,10 +42,17 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
 
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [checkingConn, setCheckingConn] = useState(false);
   const supabaseCheck = getSupabaseConfig(
     state.settings.customSupabaseUrl,
     state.settings.customSupabaseAnonKey
   );
+  const hasCustomOverride = Boolean(
+    state.settings.customSupabaseUrl.trim() || state.settings.customSupabaseAnonKey.trim()
+  );
+  const isLocalHost =
+    typeof window !== 'undefined' && isLocalOrLanHost(window.location.hostname);
+  const publicAppUrl = getPublicAppUrl();
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -94,23 +110,56 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
     }
   };
 
-  const handleCopyMobileSetupLink = async () => {
+  const handleCopyUniversalLink = async () => {
     setStatusMessage('');
     setErrorMessage('');
     if (!supabaseCheck.isConfigured) {
-      setErrorMessage('Hãy nhập Supabase Project URL và Anon Key trước.');
+      setErrorMessage('Cấu hình Supabase chưa hợp lệ.');
       return;
     }
-    const hash = encodeSupabaseShareHash(supabaseCheck.url, supabaseCheck.anonKey);
-    const shareUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    const shareUrl = supabaseCheck.isUsingCustom
+      ? `${publicAppUrl}${encodeSupabaseShareHash(supabaseCheck.url, supabaseCheck.anonKey)}`
+      : publicAppUrl;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setStatusMessage(
-        'Đã copy link cài đặt nhanh! Gửi link này mở 1 lần trên điện thoại (rồi đăng nhập 1 lần) là xong.'
+        `Đã copy link dùng chung mọi thiết bị (${shareUrl})! Mở link này trên cả laptop & điện thoại và đăng nhập cùng 1 tài khoản để luôn đồng bộ.`
       );
     } catch {
-      window.prompt('Copy link dưới đây mở trên điện thoại:', shareUrl);
+      window.prompt('Copy link dùng chung cho cả laptop và điện thoại:', shareUrl);
     }
+  };
+
+  const handleTestCloudConnection = async () => {
+    setCheckingConn(true);
+    setStatusMessage('');
+    setErrorMessage('');
+    try {
+      const check = await diagnoseSupabaseConnectivity(
+        state.settings.customSupabaseUrl,
+        state.settings.customSupabaseAnonKey
+      );
+      if (check.ok) {
+        setStatusMessage(check.message);
+      } else if (check.defaultAlsoOk) {
+        setErrorMessage(
+          `${check.message} Cấu hình mặc định vẫn hoạt động — bấm "Khôi phục cấu hình mặc định" bên dưới.`
+        );
+      } else {
+        setErrorMessage(check.message);
+      }
+    } finally {
+      setCheckingConn(false);
+    }
+  };
+
+  const handleResetDefaultSupabase = () => {
+    updateSettings({
+      customSupabaseUrl: '',
+      customSupabaseAnonKey: '',
+    });
+    setErrorMessage('');
+    setStatusMessage('Đã khôi phục cấu hình Cloud Supabase mặc định.');
   };
 
   return (
@@ -254,17 +303,52 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
             </div>
           )}
 
+          {isLocalHost && (
+            <div className="feedback-box is-warning toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span className="small-text">
+                Đang chạy cục bộ (<code>localhost/LAN</code>). Dữ liệu trình duyệt tách riêng với link Git online; hãy dùng chung link GitHub Pages trên cả laptop &amp; điện thoại để đồng bộ mọi nơi:
+              </span>
+              <a
+                href={CANONICAL_WEB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary btn-sm"
+              >
+                <ExternalLink size={13} /> Mở link Git chuẩn
+              </a>
+            </div>
+          )}
+
           {supabaseCheck.isConfigured && (
             <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleCopyMobileSetupLink}
-              >
-                <Copy size={14} /> Copy link cài nhanh cho điện thoại
-              </button>
+              <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleCopyUniversalLink}
+                >
+                  <Copy size={14} /> Copy link dùng chung (Laptop ↔ ĐT)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleTestCloudConnection}
+                  disabled={checkingConn}
+                >
+                  <Activity size={14} /> {checkingConn ? 'Đang kiểm tra...' : 'Kiểm tra kết nối Cloud'}
+                </button>
+                {hasCustomOverride && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleResetDefaultSupabase}
+                  >
+                    <RotateCcw size={14} /> Khôi phục cấu hình mặc định
+                  </button>
+                )}
+              </div>
               <span className="small-text muted-text">
-                Gửi link này mở trên điện thoại để tự điền sẵn cấu hình Supabase.
+                Link chuẩn: <code>{publicAppUrl}</code>
               </span>
             </div>
           )}

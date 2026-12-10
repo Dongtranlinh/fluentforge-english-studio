@@ -3,6 +3,22 @@ import { normalizeAppState } from './storage';
 
 const LAN_WORKSPACE_ENDPOINT = './api/workspace';
 
+function isStaticHostedOrigin(): boolean {
+  if (typeof window === 'undefined') return true;
+  const { protocol, hostname } = window.location;
+  if (protocol === 'file:') return true;
+  const host = hostname.toLowerCase();
+  return (
+    host.endsWith('.github.io') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.surge.sh') ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com')
+  );
+}
+
 export interface LanFetchResult {
   available: boolean;
   data: AppDataState | null;
@@ -14,6 +30,9 @@ export interface LanPushResult {
 }
 
 export async function fetchLanWorkspace(): Promise<LanFetchResult> {
+  if (isStaticHostedOrigin()) {
+    return { available: false, data: null };
+  }
   try {
     const res = await fetch(LAN_WORKSPACE_ENDPOINT, {
       method: 'GET',
@@ -44,6 +63,9 @@ export async function pushLanWorkspace(
   state: AppDataState,
   force = false
 ): Promise<LanPushResult> {
+  if (isStaticHostedOrigin()) {
+    return { ok: false };
+  }
   try {
     const res = await fetch(LAN_WORKSPACE_ENDPOINT, {
       method: 'POST',

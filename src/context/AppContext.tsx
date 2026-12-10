@@ -34,6 +34,7 @@ import { buildAutoOptimizedState, computeTopicDateAssignment } from '../lib/srsP
 import { getBangkokDateString } from '../lib/time';
 import {
   consumeSupabaseShareHash,
+  getPublicAppUrl,
   getSupabaseClient,
   getSupabaseConfig,
 } from '../lib/supabase';
@@ -307,6 +308,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const skipNextAutoPushRef = useRef(false);
   const hasPulledInitialRef = useRef(false);
+  const hasPendingLocalPushRef = useRef(false);
+  const pendingPushTimerRef = useRef<number | null>(null);
   const lastCloudPullAtRef = useRef(0);
   const lastKnownCloudStampRef = useRef<string | null>(null);
   const cloudSyncBusyRef = useRef(false);
@@ -494,6 +497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (shouldApply) {
       skipNextAutoPushRef.current = true;
+      hasPendingLocalPushRef.current = false;
       lastKnownCloudStampRef.current = remote.updatedAt;
       setState({
         ...remote,
@@ -513,6 +517,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!supabase || !userId) {
       hasPulledInitialRef.current = false;
+      hasPendingLocalPushRef.current = false;
       lastKnownCloudStampRef.current = null;
       return;
     }
@@ -528,19 +533,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!isInitial) {
           const remoteStamp = await fetchRemoteWorkspaceTimestamp(supabase, userId);
           if (!active) return;
+
           if (!remoteStamp || remoteStamp === lastKnownCloudStampRef.current) {
+            // Retry pushing any local edits that failed while offline or throttled
+            if (hasPendingLocalPushRef.current) {
+              const stamp = await pushStateToSupabase(supabase, userId, stateRef.current);
+              if (!active) return;
+              hasPendingLocalPushRef.current = false;
+              lastKnownCloudStampRef.current = stamp;
+              setSyncStatus({
+                mode: 'cloud',
+                isSyncing: false,
+                lastSyncedAt: new Date().toISOString(),
+                error: null,
+              });
+            }
             return;
           }
-          const stampTime = new Date(remoteStamp).getTime();
-          const localTime = new Date(stateRef.current.updatedAt).getTime();
-          if (
-            !isUntouchedSeedState(stateRef.current) &&
-            Number.isFinite(stampTime) &&
-            Number.isFinite(localTime) &&
-            stampTime <= localTime
-          ) {
-            lastKnownCloudStampRef.current = remoteStamp;
-            return;
+
+          if (hasPendingLocalPushRef.current) {
+            const stampTime = new Date(remoteStamp).getTime();
+            const localTime = new Date(stateRef.current.updatedAt).getTime();
+            if (
+              !isUntouchedSeedState(stateRef.current) &&
+              Number.isFinite(stampTime) &&
+              Number.isFinite(localTime) &&
+              stampTime <= localTime
+            ) {
+              const stamp = await pushStateToSupabase(supabase, userId, stateRef.current);
+              if (!active) return;
+              hasPendingLocalPushRef.current = false;
+              lastKnownCloudStampRef.current = stamp;
+              setSyncStatus({
+                mode: 'cloud',
+                isSyncing: false,
+                lastSyncedAt: new Date().toISOString(),
+                error: null,
+              });
+              return;
+            }
           }
         }
 
@@ -549,9 +580,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hasPulledInitialRef.current = true;
 
         if (remote) {
+          const forceCleanPull = !isInitial && !hasPendingLocalPushRef.current;
+          const appliedRemote = mergeRemoteIntoLocal(remote, forceCleanPull);
           lastKnownCloudStampRef.current = remote.updatedAt;
-          const appliedRemote = mergeRemoteIntoLocal(remote, false);
-          if (!appliedRemote && isInitial) {
+          if (!appliedRemote && (isInitial || hasPendingLocalPushRef.current)) {
             const local = stateRef.current;
             const localTime = new Date(local.updatedAt).getTime();
             const remoteTime = new Date(remote.updatedAt).getTime();
@@ -562,12 +594,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               localTime > remoteTime
             ) {
               const stamp = await pushStateToSupabase(supabase, userId, local);
+              hasPendingLocalPushRef.current = false;
               lastKnownCloudStampRef.current = stamp;
             }
           }
-        } else if (isInitial) {
+        } else if (isInitial || hasPendingLocalPushRef.current) {
           // Brand-new cloud account: push initial local workspace immediately
           const stamp = await pushStateToSupabase(supabase, userId, stateRef.current);
+          hasPendingLocalPushRef.current = false;
           lastKnownCloudStampRef.current = stamp;
         }
 
@@ -601,7 +635,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const onReturnToTab = () => {
       if (document.hidden || !hasPulledInitialRef.current) return;
-      if (Date.now() - lastCloudPullAtRef.current < 3000) return;
+      if (Date.now() - lastCloudPullAtRef.current < 3000 && !hasPendingLocalPushRef.current) return;
       void runCloudSync(false);
     };
 
@@ -667,6 +701,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedAt: new Date().toISOString(),
       };
       skipNextAutoPushRef.current = true;
+      hasPendingLocalPushRef.current = false;
       setState(nextState);
       const stamp = await pushStateToSupabase(supabase, user.id, nextState);
       lastKnownCloudStampRef.current = stamp;
@@ -688,6 +723,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [supabase, user]);
 
+  const flushPendingCloudPush = useCallback(() => {
+    if (!supabase || !user || !hasPulledInitialRef.current || !hasPendingLocalPushRef.current) return;
+    if (cloudSyncBusyRef.current) return;
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+      pendingPushTimerRef.current = null;
+    }
+
+    cloudSyncBusyRef.current = true;
+    setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
+    pushStateToSupabase(supabase, user.id, stateRef.current)
+      .then((stamp) => {
+        hasPendingLocalPushRef.current = false;
+        lastKnownCloudStampRef.current = stamp;
+        setSyncStatus({
+          mode: 'cloud',
+          isSyncing: false,
+          lastSyncedAt: new Date().toISOString(),
+          error: null,
+        });
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : typeof err === 'object' && err && 'message' in err
+              ? String((err as { message: unknown }).message)
+              : 'Lỗi tự động đồng bộ Supabase';
+        setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
+      })
+      .finally(() => {
+        cloudSyncBusyRef.current = false;
+      });
+  }, [supabase, user]);
+
   // Fast debounced auto-push whenever local state changes while logged into Supabase
   useEffect(() => {
     if (!supabase || !user || !hasPulledInitialRef.current) return;
@@ -696,37 +766,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      setSyncStatus((prev) => ({ ...prev, isSyncing: true, error: null }));
-      pushStateToSupabase(supabase, user.id, state)
-        .then((stamp) => {
-          lastKnownCloudStampRef.current = stamp;
-          setSyncStatus({
-            mode: 'cloud',
-            isSyncing: false,
-            lastSyncedAt: new Date().toISOString(),
-            error: null,
-          });
-        })
-        .catch((err: unknown) => {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : typeof err === 'object' && err && 'message' in err
-                ? String((err as { message: unknown }).message)
-                : 'Lỗi tự động đồng bộ Supabase';
-          setSyncStatus((prev) => ({ ...prev, isSyncing: false, error: msg }));
-        });
+    hasPendingLocalPushRef.current = true;
+    if (pendingPushTimerRef.current !== null) {
+      window.clearTimeout(pendingPushTimerRef.current);
+    }
+    pendingPushTimerRef.current = window.setTimeout(() => {
+      pendingPushTimerRef.current = null;
+      flushPendingCloudPush();
     }, 600);
 
-    return () => window.clearTimeout(timer);
-  }, [supabase, user, state]);
+    return () => {
+      if (pendingPushTimerRef.current !== null) {
+        window.clearTimeout(pendingPushTimerRef.current);
+        pendingPushTimerRef.current = null;
+      }
+    };
+  }, [supabase, user, state, flushPendingCloudPush]);
+
+  // Flush pending local edits immediately before mobile browser suspends/closes tab
+  useEffect(() => {
+    const onHideOrExit = () => {
+      if (document.hidden) {
+        flushPendingCloudPush();
+      }
+    };
+    const onPageHide = () => {
+      flushPendingCloudPush();
+    };
+    document.addEventListener('visibilitychange', onHideOrExit);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHideOrExit);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flushPendingCloudPush]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
       if (!supabase) throw new Error('Chưa cấu hình Supabase URL & Anon Key.');
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      try {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (/failed to fetch|load failed|networkerror/i.test(msg)) {
+          await new Promise((resolve) => window.setTimeout(resolve, 400));
+          const { error: retryErr } = await supabase.auth.signInWithPassword({ email, password });
+          if (retryErr) throw retryErr;
+          return;
+        }
+        throw err;
+      }
     },
     [supabase]
   );
@@ -734,7 +824,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const signUpWithEmail = useCallback(
     async (email: string, password: string) => {
       if (!supabase) throw new Error('Chưa cấu hình Supabase URL & Anon Key.');
-      const { data, error } = await supabase.auth.signUp({ email, password });
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: getPublicAppUrl(),
+        },
+      });
       if (error) throw error;
       if (data.session) {
         return 'Đăng ký và đăng nhập thành công!';

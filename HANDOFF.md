@@ -26,8 +26,14 @@ Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Re
 - **Tổng quan (`DashboardTab.tsx`, `src/lib/analytics.ts`)**:
   - Giữ 5 vùng theo dữ liệu thật & múi giờ `Asia/Bangkok`: Hôm nay, 4 chỉ số, Lịch học tháng (`MonthlyCalendarCard`), Luyện tập có chủ đích, Bảng trạng thái chủ đề (`TopicsStatusTable`).
   - Bổ sung vùng **Tổng kết theo dõi 3 phần (Từ vựng · Tư duy · Nghe)** qua `computeThreePillarSummary()` để theo dõi tách biệt tiến độ từng kỹ năng kèm nút mở thẳng từng phần.
-- **Ôn thẻ (`TopicsFlashcardTab.tsx` & `src/components/modules/review/*`)**:
+- **Ôn thẻ & Hệ thống Sắp xếp Lịch học 3 Tab (`TopicsFlashcardTab.tsx`, `ReviewSchedulePlanner.tsx`, `TopicSrsScheduleModal.tsx`, `MasterScheduleCalendar.tsx`, `src/lib/srs.ts`, `src/lib/srsPlanner.ts`, `src/lib/analytics.ts`)**:
   - Đầy đủ chế độ tập trung (Flashcard SM-2, Kết hợp, Speaking, Hội thoại IELTS/AI, Dịch câu, Đọc hiểu Cloze/MCQ, Test/Game, Nghe chép, Sắp xếp & Lịch học) và hỗ trợ `FocusExpandBox`.
+  - **Thiết kế lại giao diện Sắp xếp & Lịch học 3 tab trực quan**:
+    1. **Tab `Tổng sắp xếp`**: thanh lịch tuần 7 ngày + lộ trình tổng hợp trong ngày sắp theo khung giờ (`HH:mm`), cho phép tạo & quản lý **Task Ôn thẻ riêng** (chọn chủ đề + chế độ Flashcard/Speaking/Hội thoại/Dịch câu/Đọc hiểu/Test/Nghe chép), **Task Luyện tư duy**, **Task Luyện dịch**, **Task Luyện nghe** (chọn video + Dictation/Shadowing/Quiz/Subtitles), kèm nút **Gợi ý lịch cân bằng 3 kỹ năng** và nút **Vào học** mở thẳng đúng bài/chế độ (`launchStudyTask` + `practiceDeepLink`).
+    2. **Tab `Lịch SRS từng Topic & Toàn bộ`**: bổ sung **Thời gian bắt đầu (`startDate` + `startTime`)** cho từng topic vẫn tuân thủ chặt chẽ thuật toán SM-2 (thẻ mới rải dần từ ngày bắt đầu, thẻ đã học giữ nguyên chu kỳ nhớ); hỗ trợ chỉnh nhanh trực tiếp trên từng dòng topic hoặc mở modal chi tiết, kèm khối **Chỉnh SRS & Phân bổ gối đầu tối ưu cho Toàn bộ Topic** (`applyGlobalSrsSchedule`).
+    3. **Tab `Lịch Ngày / Tuần / Tháng`**: hiển thị đồng thời cả chủ đề SRS (có khung giờ) và các task đa kỹ năng trên lịch Ngày / Tuần / Tháng kèm gợi ý điều phối SM-2.
+  - **Nút `Sắp xếp lịch` xuyên suốt toàn bộ chức năng**: bổ sung trên thanh Topbar chung (`src/App.tsx`), Tổng quan (Hero Hôm nay, 3 phần học, Bảng chủ đề, Lịch tháng), Ôn thẻ (cả Hub lẫn trong cả 8 chế độ tập trung), Luyện tư duy, Luyện dịch, Luyện nghe (cả Hub lẫn màn hình đang nghe video), Thư viện và Cài đặt (`openReviewSchedule` tự mở đúng tab/kỹ năng tương ứng).
+  - **Đồng bộ & Tương thích dữ liệu**: chuẩn hóa `studyTasks` và `srsSchedule.startDate`/`startTime` trong `src/types/index.ts`, `src/lib/storage.ts` (`normalizeAppState`, `isUntouchedSeedState`, mirror Supabase) và `supabase/schema.sql` (`public.study_tasks`), đảm bảo đồng bộ Cloud 2 chiều & Export/Import JSON tương thích ngược 100%.
 - **Luyện tư duy & Luyện dịch (`PracticeHubTab.tsx`, `ThinkingStudioTab.tsx`, `TranslationStudioTab.tsx`, `src/lib/textContext.ts`)**:
   - Danh sách bài Luyện tư duy kèm trạng thái (`Chưa xong / Đang luyện`, `Đã hoàn thành`, `Chờ lưu trữ`) và bộ lọc.
   - Bước 2 note từ nhanh kèm nút tắt và tự gắn câu/đoạn chứa từ làm `example`, gom vào danh sách note chờ lưu hàng loạt vào từng Topic; có liên kết `openLibraryEditor` tới thẳng trình sửa thẻ/topic.
@@ -45,9 +51,8 @@ Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Re
 - GitHub Pages deploy workflow tại `.github/workflows/deploy.yml` (repo `https://github.com/Dongtranlinh/fluentforge-english-studio`, nhánh `main`).
 
 ## 3. Việc đang dở / Cần kiểm tra thực tế
-- Sau khi GitHub Actions deploy xong bản mới tại `https://dongtranlinh.github.io/fluentforge-english-studio/`:
-  - Mở đúng 1 link `https://dongtranlinh.github.io/fluentforge-english-studio/` trên cả Laptop và Điện thoại (4G).
-  - Nếu thiết bị nào từng báo `"Failed to fetch"`, bấm **Kiểm tra kết nối Cloud** / **Khôi phục cấu hình Cloud mặc định** trong modal Đăng nhập (hoặc Cài đặt) để xác nhận kết nối tới `vencxcylcpddgylgtnta.supabase.co` và đăng nhập cùng 1 tài khoản để test đồng bộ 2 chiều thực tế.
+- Đã commit & `git push` bản nâng cấp **Sắp xếp lịch học 3 Tab + Thời gian bắt đầu từng Topic + Chỉnh SRS toàn bộ + Task đa kỹ năng** lên `main` để deploy GitHub Pages (`https://dongtranlinh.github.io/fluentforge-english-studio/`).
+- Cần kiểm tra thực tế trên cả Laptop và Điện thoại (4G) tại link `https://dongtranlinh.github.io/fluentforge-english-studio/` để xác nhận đồng bộ lịch SRS & `studyTasks` giữa 2 thiết bị.
 - Chưa kiểm thử trực tiếp với **YouTube video đang phát thực tế** & **Gemini API Key thật** cho các luồng **Luyện nghe** (AI Quiz, AI Enrich) và **Hội thoại IELTS / Đọc hiểu AI**.
 - (Tùy chọn) Nếu muốn URL GitHub Pages đổi từ `/fluentforge-english-studio/` sang `/eng-stu/`, đổi tên repository trên GitHub Settings → `eng-stu` rồi chạy lại workflow Actions.
 

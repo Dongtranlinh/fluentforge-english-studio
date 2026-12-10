@@ -128,3 +128,32 @@ create policy "Users manage own thinking_sessions"
   to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- 5. Bảng Study Tasks (Tổng sắp xếp lịch học: Ôn thẻ + Luyện tư duy + Luyện dịch + Luyện nghe)
+create table if not exists public.study_tasks (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  pillar text not null default 'flashcard',
+  date text not null,
+  start_time text,
+  duration_min integer not null default 15,
+  target_id text,
+  sub_mode text,
+  notes text,
+  repeat_days jsonb default '[]'::jsonb,
+  completed_dates jsonb default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.study_tasks enable row level security;
+grant select, insert, update, delete on table public.study_tasks to authenticated;
+
+drop policy if exists "Users manage own study_tasks" on public.study_tasks;
+create policy "Users manage own study_tasks"
+  on public.study_tasks
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

@@ -153,6 +153,9 @@ export const ThinkingStudioTab: React.FC = () => {
     addCardsBulk,
     openTopicReview,
     openLibraryEditor,
+    openReviewSchedule,
+    practiceDeepLink,
+    clearPracticeDeepLink,
     logPractice,
   } = useApp();
 
@@ -164,6 +167,15 @@ export const ThinkingStudioTab: React.FC = () => {
   );
   const [stepTab, setStepTab] = useState<ThinkingStepTab>('input-vocab');
   const [showNewForm, setShowNewForm] = useState(false);
+
+  useEffect(() => {
+    if (!practiceDeepLink?.thinkingSessionId) return;
+    if (state.thinkingSessions.some((s) => s.id === practiceDeepLink.thinkingSessionId)) {
+      setSelectedSessionId(practiceDeepLink.thinkingSessionId);
+      setViewMode('workspace');
+    }
+    clearPracticeDeepLink();
+  }, [practiceDeepLink, state.thinkingSessions, clearPracticeDeepLink]);
 
   // New session form
   const [newTitle, setNewTitle] = useState('');
@@ -1339,6 +1351,19 @@ export const ThinkingStudioTab: React.FC = () => {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                openReviewSchedule({
+                  tab: 'overall',
+                  pillar: 'thinking',
+                  targetId: activeSession?.id,
+                })
+              }
+            >
+              <CalendarClock size={14} /> Sắp xếp lịch
+            </button>
             <button className="btn btn-primary btn-sm" onClick={() => setShowNewForm((v) => !v)}>
               <Plus size={15} /> Nạp bài mới
             </button>
@@ -1613,6 +1638,20 @@ export const ThinkingStudioTab: React.FC = () => {
                         <Play size={13} /> Mở bài luyện
                       </button>
                       <div className="toolbar-group">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() =>
+                            openReviewSchedule({
+                              tab: 'overall',
+                              pillar: 'thinking',
+                              targetId: session.id,
+                            })
+                          }
+                          title="Xếp lịch học cho bài luyện tư duy này"
+                        >
+                          <CalendarClock size={13} /> Xếp lịch
+                        </button>
                         {sessionTopic && (
                           <button
                             type="button"

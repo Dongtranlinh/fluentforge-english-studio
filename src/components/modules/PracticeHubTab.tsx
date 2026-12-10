@@ -1,12 +1,12 @@
 import React from 'react';
-import { BookOpen, Brain } from 'lucide-react';
+import { BookOpen, Brain, CalendarClock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { FocusExpandBox } from '../common/FocusExpandBox';
 import { ThinkingStudioTab } from './ThinkingStudioTab';
 import { TranslationStudioTab } from './TranslationStudioTab';
 
 export const PracticeHubTab: React.FC = () => {
-  const { practiceMainTab, setPracticeMainTab } = useApp();
+  const { practiceMainTab, setPracticeMainTab, openReviewSchedule } = useApp();
 
   return (
     <FocusExpandBox
@@ -34,7 +34,21 @@ export const PracticeHubTab: React.FC = () => {
                 <BookOpen size={15} /> Luyện dịch (Đọc &amp; dịch)
               </button>
             </div>
-            {expandButton}
+            <div className="toolbar-group">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  openReviewSchedule({
+                    tab: 'overall',
+                    pillar: practiceMainTab,
+                  })
+                }
+              >
+                <CalendarClock size={15} /> Sắp xếp lịch
+              </button>
+              {expandButton}
+            </div>
           </div>
 
           <div key={practiceMainTab} className="view-enter">

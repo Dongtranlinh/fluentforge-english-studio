@@ -18,10 +18,31 @@ export interface TopicSrsSchedule {
   intervalMultiplier: number; // e.g., 0.75 (more frequent), 1.0 (standard SM-2), 1.25 (relaxed)
   maxIntervalDays?: number;
   studyDays: number[]; // Bangkok weekdays: 0=Mon .. 6=Sun
+  startDate?: string; // YYYY-MM-DD (optional start date for rolling out topic in SRS)
+  startTime?: string; // HH:mm (optional preferred time of day, e.g. "07:30")
   targetMasteryDate?: string; // YYYY-MM-DD (optional)
   pinnedDates?: string[]; // Specific YYYY-MM-DD dates user chose to study this topic
   skippedDates?: string[]; // Specific YYYY-MM-DD dates user deferred/skipped this topic
   updatedAt?: string;
+}
+
+export type StudyTaskPillar = 'flashcard' | 'thinking' | 'translation' | 'listening';
+export type SchedulePlannerTab = 'overall' | 'topics-srs' | 'calendar';
+
+export interface StudyPlanTask {
+  id: string;
+  title: string;
+  pillar: StudyTaskPillar;
+  date: string; // YYYY-MM-DD (Asia/Bangkok)
+  startTime?: string; // HH:mm
+  durationMin: number;
+  targetId?: string; // topicId | thinkingSessionId | listeningVideoId | translationId
+  subMode?: string; // ReviewSubMode | ListeningModeTab | 'sentence' | 'paragraph' | 'article'
+  notes?: string;
+  repeatDays?: number[]; // Optional recurring weekdays 0=Mon..6=Sun
+  completedDates: string[]; // YYYY-MM-DD dates marked completed
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type TopicCategory = 'core' | 'custom' | 'thinking-studio' | 'translation' | 'listening';
@@ -343,6 +364,7 @@ export interface AppDataState {
   thinkingSessions: ThinkingSession[];
   listeningVideos: ListeningVideoItem[];
   listeningProgress: Record<string, ListeningProgressRecord>;
+  studyTasks: StudyPlanTask[];
   practiceLogs: PracticeLog[];
   settings: UserSettings;
   updatedAt: string;

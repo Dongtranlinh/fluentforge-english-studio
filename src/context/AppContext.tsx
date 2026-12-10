@@ -7,6 +7,7 @@ import {
   Course,
   CustomClozeItem,
   ListeningLessonStatus,
+  ListeningModeTab,
   ListeningQuizQuestion,
   ListeningSubtitleLine,
   ListeningVideoItem,
@@ -20,7 +21,10 @@ import {
   PracticeSubTab,
   ReadingPassage,
   ReviewSubMode,
+  SchedulePlannerTab,
   SrsQuality,
+  StudyPlanTask,
+  StudyTaskPillar,
   ThinkingSession,
   ThinkingSourceType,
   Topic,
@@ -30,7 +34,12 @@ import {
   VocabCard,
 } from '../types';
 import { calculateNextReview, rescheduleTopicCards } from '../lib/srs';
-import { buildAutoOptimizedState, computeTopicDateAssignment } from '../lib/srsPlanner';
+import {
+  buildAutoOptimizedState,
+  buildGlobalSrsUpdateState,
+  computeTopicDateAssignment,
+  GlobalSrsBatchOptions,
+} from '../lib/srsPlanner';
 import { getBangkokDateString } from '../lib/time';
 import {
   consumeSupabaseShareHash,
@@ -74,6 +83,24 @@ interface LibraryDeepLink {
   nonce: number;
 }
 
+export interface ScheduleDeepLink {
+  tab?: SchedulePlannerTab;
+  pillar?: StudyTaskPillar;
+  topicId?: string;
+  targetId?: string;
+  subMode?: string;
+  date?: string;
+  nonce: number;
+}
+
+export interface PracticeDeepLink {
+  thinkingSessionId?: string;
+  listeningVideoId?: string;
+  listeningMode?: ListeningModeTab;
+  translationTargetId?: string;
+  nonce: number;
+}
+
 interface AppContextValue {
   state: AppDataState;
   activeTab: MainTab;
@@ -90,6 +117,10 @@ interface AppContextValue {
     editCardId?: string;
     openNewCard?: boolean;
   }) => void;
+  scheduleDeepLink: ScheduleDeepLink | null;
+  clearScheduleDeepLink: () => void;
+  practiceDeepLink: PracticeDeepLink | null;
+  clearPracticeDeepLink: () => void;
   flashcardMode: 'today' | 'topic';
   setFlashcardMode: (mode: 'today' | 'topic') => void;
   reviewSubMode: ReviewSubMode;
@@ -102,7 +133,7 @@ interface AppContextValue {
   setPracticeSubTab: (tab: PracticeSubTab) => void;
   startTodaySession: () => void;
   openTopicReview: (topicId: string) => void;
-  openReviewSchedule: () => void;
+  openReviewSchedule: (options?: Omit<ScheduleDeepLink, 'nonce'>) => void;
   openPracticeSkill: (
     subTab: PracticeSubTab | 'thinking' | 'translation' | 'listening',
     topicId?: string
@@ -141,6 +172,26 @@ interface AppContextValue {
     options?: { sourceDate?: string; mode?: 'add-or-pull' | 'move' | 'remove' }
   ) => void;
   autoOptimizeSrsSchedule: (courseId?: string) => void;
+  applyGlobalSrsSchedule: (options: GlobalSrsBatchOptions, courseId?: string) => void;
+  addStudyTask: (input: {
+    title: string;
+    pillar: StudyTaskPillar;
+    date: string;
+    startTime?: string;
+    durationMin?: number;
+    targetId?: string;
+    subMode?: string;
+    notes?: string;
+    repeatDays?: number[];
+  }) => StudyPlanTask;
+  updateStudyTask: (
+    taskId: string,
+    patch: Partial<Omit<StudyPlanTask, 'id' | 'createdAt'>>
+  ) => void;
+  toggleStudyTaskDone: (taskId: string, dateStr: string) => void;
+  deleteStudyTask: (taskId: string) => void;
+  generateBalancedDailyTasks: (dateStr: string, courseId?: string) => StudyPlanTask[];
+  launchStudyTask: (task: StudyPlanTask) => void;
   deleteTopic: (topicId: string) => void;
   addCard: (input: {
     topicId: string;
@@ -293,6 +344,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<string>('all');
   const [libraryDeepLink, setLibraryDeepLink] = useState<LibraryDeepLink | null>(null);
+  const [scheduleDeepLink, setScheduleDeepLink] = useState<ScheduleDeepLink | null>(null);
+  const [practiceDeepLink, setPracticeDeepLink] = useState<PracticeDeepLink | null>(null);
   const [flashcardMode, setFlashcardMode] = useState<'today' | 'topic'>('today');
   const [reviewSubMode, setReviewSubMode] = useState<ReviewSubMode>('flashcard');
   const [reviewFocusActive, setReviewFocusActive] = useState<boolean>(false);
@@ -1001,6 +1054,217 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  const applyGlobalSrsSchedule = useCallback(
+    (options: GlobalSrsBatchOptions, courseId = 'all') => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const scopedTopicIds = new Set(
+          (courseId === 'all'
+            ? prev.topics
+            : prev.topics.filter((t) => t.courseId === courseId)
+          ).map((t) => t.id)
+        );
+        const targetTopics = prev.topics.filter((t) => scopedTopicIds.has(t.id));
+        const { nextTopics, nextCards } = buildGlobalSrsUpdateState(
+          targetTopics,
+          prev.cards,
+          options,
+          prev.settings.dailyNewLimit
+        );
+        const nextMap = new Map(nextTopics.map((t) => [t.id, t]));
+        return {
+          ...prev,
+          topics: prev.topics.map((t) => nextMap.get(t.id) ?? t),
+          cards: nextCards,
+          updatedAt: now,
+        };
+      });
+    },
+    []
+  );
+
+  const addStudyTask = useCallback(
+    (input: {
+      title: string;
+      pillar: StudyTaskPillar;
+      date: string;
+      startTime?: string;
+      durationMin?: number;
+      targetId?: string;
+      subMode?: string;
+      notes?: string;
+      repeatDays?: number[];
+    }): StudyPlanTask => {
+      const now = new Date().toISOString();
+      const newTask: StudyPlanTask = {
+        id: makeId('task'),
+        title: input.title.trim() || 'Nhiệm vụ học tập',
+        pillar: input.pillar,
+        date: input.date || getBangkokDateString(),
+        startTime: input.startTime || undefined,
+        durationMin: Math.max(5, Math.min(240, input.durationMin ?? 15)),
+        targetId: input.targetId || undefined,
+        subMode: input.subMode || undefined,
+        notes: input.notes?.trim() || undefined,
+        repeatDays:
+          input.repeatDays && input.repeatDays.length > 0 ? [...input.repeatDays].sort() : undefined,
+        completedDates: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        studyTasks: [...(prev.studyTasks ?? []), newTask],
+        updatedAt: now,
+      }));
+      return newTask;
+    },
+    []
+  );
+
+  const updateStudyTask = useCallback(
+    (taskId: string, patch: Partial<Omit<StudyPlanTask, 'id' | 'createdAt'>>) => {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        studyTasks: (prev.studyTasks ?? []).map((t) =>
+          t.id === taskId ? { ...t, ...patch, updatedAt: now } : t
+        ),
+        updatedAt: now,
+      }));
+    },
+    []
+  );
+
+  const toggleStudyTaskDone = useCallback((taskId: string, dateStr: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      studyTasks: (prev.studyTasks ?? []).map((t) => {
+        if (t.id !== taskId) return t;
+        const done = new Set(t.completedDates ?? []);
+        if (done.has(dateStr)) {
+          done.delete(dateStr);
+        } else {
+          done.add(dateStr);
+        }
+        return {
+          ...t,
+          completedDates: Array.from(done).sort(),
+          updatedAt: now,
+        };
+      }),
+      updatedAt: now,
+    }));
+  }, []);
+
+  const deleteStudyTask = useCallback((taskId: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      studyTasks: (prev.studyTasks ?? []).filter((t) => t.id !== taskId),
+      updatedAt: now,
+    }));
+  }, []);
+
+  const generateBalancedDailyTasks = useCallback(
+    (dateStr: string, courseId = 'all'): StudyPlanTask[] => {
+      const now = new Date().toISOString();
+      const created: StudyPlanTask[] = [];
+      setState((prev) => {
+        const existingOnDate = (prev.studyTasks ?? []).filter((t) => t.date === dateStr);
+        const existingPillars = new Set(existingOnDate.map((t) => `${t.pillar}:${t.subMode ?? ''}`));
+        const scopedTopics =
+          courseId === 'all' ? prev.topics : prev.topics.filter((t) => t.courseId === courseId);
+        const primaryTopic = scopedTopics[0];
+        const activeSession =
+          prev.thinkingSessions.find((s) => s.status !== 'completed' && s.status !== 'archived') ??
+          prev.thinkingSessions[0];
+        const activeVideo =
+          prev.listeningVideos.find((v) => {
+            const st = prev.listeningProgress[v.id]?.status;
+            return st !== 'completed' && st !== 'archived';
+          }) ?? prev.listeningVideos[0];
+
+        if (!existingPillars.has('flashcard:flashcard')) {
+          created.push({
+            id: makeId('task'),
+            title: primaryTopic
+              ? `Ôn thẻ SRS: ${primaryTopic.title}`
+              : 'Ôn thẻ Phiên hôm nay (SM-2)',
+            pillar: 'flashcard',
+            date: dateStr,
+            startTime: '07:30',
+            durationMin: 15,
+            targetId: 'today',
+            subMode: 'flashcard',
+            completedDates: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        if (!existingPillars.has('flashcard:speaking')) {
+          created.push({
+            id: makeId('task'),
+            title: primaryTopic
+              ? `Luyện phản xạ Speaking & Kết hợp (${primaryTopic.title})`
+              : 'Luyện phản xạ Speaking theo bộ thẻ',
+            pillar: 'flashcard',
+            date: dateStr,
+            startTime: '12:30',
+            durationMin: 12,
+            targetId: primaryTopic?.id ?? 'today',
+            subMode: 'speaking',
+            completedDates: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        if (activeVideo && !existingOnDate.some((t) => t.pillar === 'listening')) {
+          created.push({
+            id: makeId('task'),
+            title: `Luyện nghe Dictation: ${activeVideo.titleEn}`,
+            pillar: 'listening',
+            date: dateStr,
+            startTime: '19:30',
+            durationMin: 20,
+            targetId: activeVideo.id,
+            subMode: 'dictation',
+            completedDates: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        if (activeSession && !existingOnDate.some((t) => t.pillar === 'thinking')) {
+          created.push({
+            id: makeId('task'),
+            title: `Luyện tư duy (Note từ & Speak/Rewrite): ${activeSession.title}`,
+            pillar: 'thinking',
+            date: dateStr,
+            startTime: '20:30',
+            durationMin: 20,
+            targetId: activeSession.id,
+            completedDates: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        if (created.length === 0) return prev;
+        return {
+          ...prev,
+          studyTasks: [...(prev.studyTasks ?? []), ...created],
+          updatedAt: now,
+        };
+      });
+      return created;
+    },
+    []
+  );
+
   const deleteTopic = useCallback((topicId: string) => {
     setState((prev) => {
       const removedCardIds = new Set(
@@ -1010,6 +1274,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         topics: prev.topics.filter((t) => t.id !== topicId),
         cards: prev.cards.filter((c) => c.topicId !== topicId),
+        studyTasks: (prev.studyTasks ?? []).map((task) =>
+          task.pillar === 'flashcard' && task.targetId === topicId
+            ? { ...task, targetId: 'today' }
+            : task
+        ),
         practiceLogs: prev.practiceLogs.filter(
           (l) =>
             l.topicId !== topicId &&
@@ -1727,10 +1996,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveTab('flashcards');
   }, []);
 
-  const openReviewSchedule = useCallback(() => {
+  const openReviewSchedule = useCallback((options?: Omit<ScheduleDeepLink, 'nonce'>) => {
+    if (options) {
+      setScheduleDeepLink({
+        ...options,
+        nonce: Date.now(),
+      });
+    }
     setReviewSubMode('schedule');
     setReviewFocusActive(false);
     setActiveTab('flashcards');
+  }, []);
+
+  const clearScheduleDeepLink = useCallback(() => {
+    setScheduleDeepLink(null);
+  }, []);
+
+  const clearPracticeDeepLink = useCallback(() => {
+    setPracticeDeepLink(null);
+  }, []);
+
+  const launchStudyTask = useCallback((task: StudyPlanTask) => {
+    if (task.pillar === 'flashcard') {
+      const validReviewModes: Exclude<ReviewSubMode, 'schedule'>[] = [
+        'flashcard',
+        'combined',
+        'speaking',
+        'ielts-dialogue',
+        'grammar',
+        'reading-cloze',
+        'test',
+        'dictation',
+      ];
+      const chosenMode = validReviewModes.includes(
+        task.subMode as Exclude<ReviewSubMode, 'schedule'>
+      )
+        ? (task.subMode as Exclude<ReviewSubMode, 'schedule'>)
+        : 'flashcard';
+
+      const hasTopic =
+        task.targetId &&
+        task.targetId !== 'today' &&
+        task.targetId !== 'all' &&
+        stateRef.current.topics.some((t) => t.id === task.targetId);
+
+      if (hasTopic && task.targetId) {
+        setFlashcardMode('topic');
+        setSelectedTopicId(task.targetId);
+      } else {
+        setFlashcardMode('today');
+        setSelectedTopicId('all');
+      }
+      setReviewSubMode(chosenMode);
+      setReviewFocusActive(true);
+      setActiveTab('flashcards');
+      return;
+    }
+
+    if (task.pillar === 'thinking') {
+      if (task.targetId) {
+        setPracticeDeepLink({
+          thinkingSessionId: task.targetId,
+          nonce: Date.now(),
+        });
+      }
+      setPracticeMainTab('thinking');
+      setActiveTab('practice');
+      return;
+    }
+
+    if (task.pillar === 'translation') {
+      if (task.targetId) {
+        setPracticeDeepLink({
+          translationTargetId: task.targetId,
+          nonce: Date.now(),
+        });
+      }
+      setPracticeMainTab('translation');
+      setActiveTab('practice');
+      return;
+    }
+
+    if (task.pillar === 'listening') {
+      const validListeningModes: ListeningModeTab[] = [
+        'dictation',
+        'shadowing',
+        'quiz',
+        'subtitles',
+      ];
+      const chosenListeningMode = validListeningModes.includes(task.subMode as ListeningModeTab)
+        ? (task.subMode as ListeningModeTab)
+        : 'dictation';
+      if (task.targetId) {
+        setPracticeDeepLink({
+          listeningVideoId: task.targetId,
+          listeningMode: chosenListeningMode,
+          nonce: Date.now(),
+        });
+      }
+      setActiveTab('listening');
+    }
   }, []);
 
   const clearLibraryDeepLink = useCallback(() => {
@@ -1810,6 +2175,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     libraryDeepLink,
     clearLibraryDeepLink,
     openLibraryEditor,
+    scheduleDeepLink,
+    clearScheduleDeepLink,
+    practiceDeepLink,
+    clearPracticeDeepLink,
     flashcardMode,
     setFlashcardMode,
     reviewSubMode,
@@ -1840,6 +2209,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateTopicSrsSchedule,
     scheduleTopicForDate,
     autoOptimizeSrsSchedule,
+    applyGlobalSrsSchedule,
+    addStudyTask,
+    updateStudyTask,
+    toggleStudyTaskDone,
+    deleteStudyTask,
+    generateBalancedDailyTasks,
+    launchStudyTask,
     deleteTopic,
     addCard,
     addCardsBulk,

@@ -4031,6 +4031,314 @@ body {
   max-width: 100%;
 }
 
+/* ============================================================================
+   UPGRADED 3-TAB SCHEDULE PLANNER, MULTI-SKILL AGENDA & INLINE TOPIC SRS
+   ============================================================================ */
+.planner-main-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.planner-main-tab {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  text-align: left;
+  padding: 0.72rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.planner-main-tab:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}
+
+.planner-main-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.planner-main-tab div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.planner-main-tab strong {
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.planner-main-tab span {
+  font-size: 0.74rem;
+  opacity: 0.78;
+  line-height: 1.3;
+}
+
+.planner-week-ribbon {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.week-ribbon-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding: 0.58rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.week-ribbon-day:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.week-ribbon-day.is-today {
+  border-color: var(--teal);
+}
+
+.week-ribbon-day.is-selected {
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.week-ribbon-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.week-ribbon-top strong {
+  font-size: 0.84rem;
+}
+
+.week-ribbon-top span {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.week-ribbon-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.planner-overall-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.planner-composer-card {
+  position: sticky;
+  top: 0.85rem;
+}
+
+.planner-pillar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.planner-pillar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.52rem 0.68rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.planner-pillar-btn:hover {
+  border-color: var(--primary);
+}
+
+.planner-pillar-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.planner-task-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.82rem 0.95rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.planner-task-item.is-task-done,
+.planner-topic-row.is-task-done,
+.week-topic-chip.is-done {
+  opacity: 0.72;
+}
+
+.planner-task-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.task-check-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.task-check-btn.checked {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.task-title-done {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.inline-time-input {
+  width: auto !important;
+  min-width: 84px;
+  padding: 0.24rem 0.42rem !important;
+  font-family: var(--font-mono) !important;
+  font-size: 0.76rem !important;
+  border-radius: 8px !important;
+  background: var(--surface) !important;
+}
+
+.schedule-time-tag {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.weekday-chip.is-compact {
+  padding: 0.28rem 0.52rem;
+  font-size: 0.74rem;
+  border-radius: 8px;
+}
+
+.srs-start-time-panel {
+  padding: 0.85rem 0.95rem;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.planner-global-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.planner-topic-srs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.planner-topic-srs-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.planner-topic-srs-row.is-dirty {
+  border-color: var(--teal);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.planner-inline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.inline-control-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 132px;
+  flex: 1 1 132px;
+}
+
+.inline-control-field.is-narrow {
+  min-width: 84px;
+  max-width: 105px;
+  flex: 0 1 95px;
+}
+
+.inline-control-field.is-weekdays {
+  min-width: 230px;
+  flex: 1.5 1 240px;
+}
+
+.inline-control-field > span {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.inline-control-field input,
+.inline-control-field select {
+  padding: 0.4rem 0.58rem;
+  font-size: 0.82rem;
+  background: var(--surface);
+}
+
+.week-topic-chip.is-task-chip {
+  border-left: 3px solid var(--purple);
+}
+
 @media (max-width: 1060px) {
   .week-schedule-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4056,8 +4364,15 @@ body {
   .grid-2,
   .grid-3,
   .grid-vocab-capture,
-  .trans-topic-grid {
+  .trans-topic-grid,
+  .planner-overall-grid {
     grid-template-columns: 1fr;
+  }
+  .planner-global-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .planner-composer-card {
+    position: static;
   }
   .listening-right-panel,
   .listening-lines-scroll,
@@ -4195,8 +4510,14 @@ body {
   .listening-sources-grid,
   .srs-preset-grid,
   .week-schedule-grid,
-  .srs-rec-grid {
+  .srs-rec-grid,
+  .planner-main-tabs,
+  .planner-global-grid,
+  .planner-pillar-grid {
     grid-template-columns: 1fr;
+  }
+  .planner-week-ribbon {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .week-day-col {
     min-height: auto;

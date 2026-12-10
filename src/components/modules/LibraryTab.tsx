@@ -105,6 +105,7 @@ export const LibraryTab: React.FC = () => {
     deleteCard,
     reviewCard,
     openTopicReview,
+    openReviewSchedule,
     startTodaySession,
   } = useApp();
 
@@ -731,6 +732,15 @@ export const LibraryTab: React.FC = () => {
                       onClick={() => setScheduleTopic(targetTopic)}
                     >
                       <CalendarClock size={14} /> Lịch SRS
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() =>
+                        openReviewSchedule({ tab: 'topics-srs', topicId: targetTopic.id })
+                      }
+                    >
+                      Tổng sắp xếp
                     </button>
                     <button
                       type="button"
@@ -1707,7 +1717,14 @@ export const LibraryTab: React.FC = () => {
           </button>
         </div>
 
-        <div className="toolbar-group">
+        <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => openReviewSchedule({ tab: 'topics-srs' })}
+          >
+            <CalendarClock size={15} /> Sắp xếp lịch &amp; SRS
+          </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm"

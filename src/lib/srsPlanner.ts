@@ -1,8 +1,10 @@
 import {
   AppDataState,
   PracticeLog,
+  StudyPlanTask,
   Topic,
   TopicSrsSchedule,
+  TopicStudyPriority,
   VocabCard,
 } from '../types';
 import { buildTodaySessionQueue, getScopedData } from './analytics';
@@ -15,6 +17,8 @@ import {
   isCardMastered,
   isCardOverdue,
   rescheduleTopicCards,
+  snapDateToStudyDays,
+  TOPIC_PRIORITY_PRESETS,
 } from './srs';
 import {
   addDaysToBangkokDate,
@@ -39,6 +43,8 @@ export interface TopicDayPlan {
   isSkipped: boolean;
   isRecurringDay: boolean;
   isActive: boolean;
+  startDate?: string;
+  startTime?: string;
   sourceLabel: string;
 }
 
@@ -53,6 +59,9 @@ export interface DayScheduleSummary {
   activeTopics: TopicDayPlan[];
   availableTopics: TopicDayPlan[]; // Topics not active on this date (can be added/pulled)
   skippedTopics: TopicDayPlan[];
+  dayTasks: StudyPlanTask[];
+  completedTaskCount: number;
+  totalTaskMinutes: number;
   totalCards: number;
   totalEstimatedMinutes: number;
   workloadLevel: DayWorkloadLevel;
@@ -93,25 +102,49 @@ function diffDays(fromDateStr: string, toDateStr: string): number {
 }
 
 /**
- * Counts how many study-day slots exist between today (exclusive) and targetDateStr (inclusive)
- * for estimating remaining new-card rollout onto future dates.
+ * Counts how many study-day slots exist between anchorStartStr (inclusive if > todayStr, else exclusive of todayStr)
+ * and targetDateStr (exclusive) for estimating remaining new-card rollout onto future dates.
  */
 function countStudySlotsBeforeDate(
   todayStr: string,
+  anchorStartStr: string,
   targetDateStr: string,
   studyDays: number[]
 ): number {
-  const daysDelta = diffDays(todayStr, targetDateStr);
+  const effectiveFrom = anchorStartStr > todayStr ? anchorStartStr : addDaysToBangkokDate(todayStr, 1);
+  const daysDelta = diffDays(effectiveFrom, targetDateStr);
   if (daysDelta <= 0) return 0;
   const allowed = new Set(studyDays.length > 0 ? studyDays : DEFAULT_STUDY_DAYS);
   let slots = 0;
-  for (let offset = 1; offset < daysDelta; offset += 1) {
-    const d = addDaysToBangkokDate(todayStr, offset);
+  for (let offset = 0; offset < daysDelta; offset += 1) {
+    const d = addDaysToBangkokDate(effectiveFrom, offset);
     if (allowed.has(getBangkokWeekdayIndex(d))) {
       slots += 1;
     }
   }
   return slots;
+}
+
+function formatShortVi(dateStr: string): string {
+  const [, m, d] = dateStr.split('-');
+  return `${d}/${m}`;
+}
+
+export function getTasksForDate(tasks: StudyPlanTask[], dateStr: string): StudyPlanTask[] {
+  const weekdayIdx = getBangkokWeekdayIndex(dateStr);
+  return tasks
+    .filter((t) => {
+      if (t.repeatDays && t.repeatDays.length > 0) {
+        return dateStr >= t.date && t.repeatDays.includes(weekdayIdx);
+      }
+      return t.date === dateStr;
+    })
+    .sort((a, b) => {
+      const ta = a.startTime || '99:99';
+      const tb = b.startTime || '99:99';
+      if (ta !== tb) return ta.localeCompare(tb);
+      return a.createdAt.localeCompare(b.createdAt);
+    });
 }
 
 function getTopicStats(topicCards: VocabCard[]) {
@@ -191,6 +224,9 @@ export function buildDaySchedule(
     const dailyNewLimit = sched?.enabled
       ? sched.dailyNewLimit
       : state.settings.dailyNewLimit || 10;
+    const topicStartDate = sched?.enabled ? sched.startDate : undefined;
+    const topicStartTime = sched?.enabled ? sched.startTime : undefined;
+    const isBeforeStartDate = Boolean(topicStartDate && dateStr < topicStartDate && !isPinned);
 
     let overdueCount = 0;
     let dueReviewCount = 0;
@@ -215,6 +251,8 @@ export function buildDaySchedule(
         isSkipped,
         isRecurringDay,
         isActive: pastReviewsCount > 0,
+        startDate: topicStartDate,
+        startTime: topicStartTime,
         sourceLabel: pastReviewsCount > 0 ? `Đã ôn ${pastReviewsCount} lượt` : 'Chưa ôn',
       };
     }
@@ -228,6 +266,8 @@ export function buildDaySchedule(
 
       let sourceLabel = 'Không có thẻ hôm nay';
       if (isSkipped) sourceLabel = 'Đã dời khỏi hôm nay';
+      else if (isBeforeStartDate && totalPlannedCards === 0 && topicStartDate)
+        sourceLabel = `Bắt đầu từ ${formatShortVi(topicStartDate)}`;
       else if (isPinned && totalPlannedCards === 0) sourceLabel = 'Đã ghim học hôm nay';
       else if (overdueCount > 0) sourceLabel = `Có ${overdueCount} thẻ quá hạn`;
       else if (dueReviewCount > 0) sourceLabel = `Đến hạn SRS hôm nay`;
@@ -249,6 +289,8 @@ export function buildDaySchedule(
         isSkipped,
         isRecurringDay,
         isActive,
+        startDate: topicStartDate,
+        startTime: topicStartTime,
         sourceLabel,
       };
     }
@@ -262,21 +304,23 @@ export function buildDaySchedule(
     );
 
     dueReviewCount = explicitDueReviews.length;
-    newCount = explicitNewOnDate.length;
+    newCount = isBeforeStartDate ? 0 : explicitNewOnDate.length;
 
     // Project unscheduled/today-pending new cards forward onto upcoming allowed study days
-    // so the user can see their upcoming week/month plan even before clicking each card.
+    // respecting startDate so staggered topics display accurately across week/month views.
     const daysAhead = diffDays(todayStr, dateStr);
-    if (!isSkipped && daysAhead <= 45) {
+    if (!isSkipped && !isBeforeStartDate && daysAhead <= 60) {
+      const anchorStart =
+        topicStartDate && topicStartDate > todayStr ? topicStartDate : todayStr;
       const pendingNewPool = topicCards.filter(
         (c) => getCardStage(c) === 'new' && getCardDueDateBangkok(c) <= todayStr
       ).length;
-      const todayConsumed = todayNewByTopic.get(topic.id) ?? 0;
-      const remainingAfterToday = Math.max(0, pendingNewPool - todayConsumed);
+      const todayConsumed = anchorStart > todayStr ? 0 : todayNewByTopic.get(topic.id) ?? 0;
+      const remainingToRollout = Math.max(0, pendingNewPool - todayConsumed);
 
-      if (remainingAfterToday > 0 && (isPinned || isRecurringDay)) {
-        const priorSlots = countStudySlotsBeforeDate(todayStr, dateStr, studyDays);
-        const unallocated = Math.max(0, remainingAfterToday - priorSlots * dailyNewLimit);
+      if (remainingToRollout > 0 && (isPinned || isRecurringDay)) {
+        const priorSlots = countStudySlotsBeforeDate(todayStr, anchorStart, dateStr, studyDays);
+        const unallocated = Math.max(0, remainingToRollout - priorSlots * dailyNewLimit);
         const projectedNew = Math.min(dailyNewLimit, unallocated);
         newCount = Math.max(newCount, projectedNew);
       }
@@ -288,10 +332,15 @@ export function buildDaySchedule(
       !isSkipped &&
       (isPinned ||
         totalPlannedCards > 0 ||
-        (hasCustomWeekPattern && isRecurringDay && topicCards.length > masteredCount));
+        (!isBeforeStartDate &&
+          hasCustomWeekPattern &&
+          isRecurringDay &&
+          topicCards.length > masteredCount));
 
     let sourceLabel = 'Chưa xếp lịch';
     if (isSkipped) sourceLabel = 'Đã bỏ qua ngày này';
+    else if (isBeforeStartDate && topicStartDate)
+      sourceLabel = `Bắt đầu từ ${formatShortVi(topicStartDate)}`;
     else if (isPinned) sourceLabel = 'Đã ghim học ngày này';
     else if (dueReviewCount > 0) sourceLabel = `Đến hạn SRS (${dueReviewCount} ôn)`;
     else if (newCount > 0) sourceLabel = `Dự kiến ${newCount} thẻ mới`;
@@ -313,6 +362,8 @@ export function buildDaySchedule(
       isSkipped,
       isRecurringDay,
       isActive,
+      startDate: topicStartDate,
+      startTime: topicStartTime,
       sourceLabel,
     };
   });
@@ -320,6 +371,11 @@ export function buildDaySchedule(
   const activeTopics = plans
     .filter((p) => p.isActive)
     .sort((a, b) => {
+      if (a.startTime && b.startTime && a.startTime !== b.startTime) {
+        return a.startTime.localeCompare(b.startTime);
+      }
+      if (a.startTime && !b.startTime) return -1;
+      if (!a.startTime && b.startTime) return 1;
       if (b.overdueCount !== a.overdueCount) return b.overdueCount - a.overdueCount;
       if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
       if (b.totalPlannedCards !== a.totalPlannedCards) return b.totalPlannedCards - a.totalPlannedCards;
@@ -331,8 +387,13 @@ export function buildDaySchedule(
     .filter((p) => !p.isActive)
     .sort((a, b) => b.totalCardsInTopic - a.totalCardsInTopic || a.topic.title.localeCompare(b.topic.title));
 
+  const dayTasks = getTasksForDate(state.studyTasks ?? [], dateStr);
+  const completedTaskCount = dayTasks.filter((t) => t.completedDates.includes(dateStr)).length;
+  const totalTaskMinutes = dayTasks.reduce((s, t) => s + (t.durationMin || 15), 0);
+
   const totalCards = activeTopics.reduce((s, p) => s + p.totalPlannedCards, 0);
   const totalEstimatedMinutes = activeTopics.reduce((s, p) => s + p.estimatedMinutes, 0);
+  const effectiveLoadScore = totalCards + Math.round(totalTaskMinutes * 0.6);
 
   return {
     dateStr,
@@ -343,9 +404,12 @@ export function buildDaySchedule(
     activeTopics,
     availableTopics,
     skippedTopics,
+    dayTasks,
+    completedTaskCount,
+    totalTaskMinutes,
     totalCards,
     totalEstimatedMinutes,
-    workloadLevel: getWorkloadLevel(totalCards),
+    workloadLevel: getWorkloadLevel(effectiveLoadScore),
   };
 }
 
@@ -726,11 +790,223 @@ export function computeTopicDateAssignment(
   };
 }
 
+export interface GlobalSrsBatchOptions {
+  strategy: 'smart-stagger' | 'uniform';
+  priority: TopicStudyPriority;
+  dailyNewPerTopic: number;
+  dailyReviewLimit: number;
+  intervalMultiplier: number;
+  maxIntervalDays: number;
+  studyDays: number[];
+  startDate: string; // YYYY-MM-DD base start date
+  staggerDays: number; // 0 = same day, 1..7 = stagger non-urgent topics across days
+  baseStartTime?: string; // HH:mm e.g. "07:30" ("" keeps or clears)
+  timeSlotStepMin?: number; // minutes step between topics (e.g. 20)
+  targetMasteryDate?: string;
+  rescheduleMode: 'none' | 'overdue-and-new' | 'all-pending';
+}
+
+function addMinutesToTimeStr(baseTime: string, addMinutes: number): string {
+  const [hh, mm] = baseTime.split(':').map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return baseTime;
+  const total = ((hh * 60 + mm + addMinutes) % 1440 + 1440) % 1440;
+  const nextH = String(Math.floor(total / 60)).padStart(2, '0');
+  const nextM = String(total % 60).padStart(2, '0');
+  return `${nextH}:${nextM}`;
+}
+
+/**
+ * Batch-configures and optimizes SRS across all provided topics according to either:
+ * - 'smart-stagger': Adaptive SM-2 priority per topic + automatic staggered start dates for unstarted topics
+ * - 'uniform': Applies user's exact SRS preset/parameters across all topics with optional start-date & time staggering
+ */
+export function buildGlobalSrsUpdateState(
+  topics: Topic[],
+  cards: VocabCard[],
+  options: GlobalSrsBatchOptions,
+  globalDailyNewLimit = 10,
+  todayStr = getBangkokDateString()
+): { nextTopics: Topic[]; nextCards: VocabCard[] } {
+  let workingCards = [...cards];
+  const baseStudyDays =
+    options.studyDays && options.studyDays.length > 0 ? options.studyDays : [...DEFAULT_STUDY_DAYS];
+  const baseStart = options.startDate && /^\d{4}-\d{2}-\d{2}$/.test(options.startDate)
+    ? options.startDate
+    : todayStr;
+
+  // Rank topics by SRS urgency so overdue & active topics get earlier slots
+  const ranked = topics
+    .map((topic) => {
+      const topicCards = workingCards.filter((c) => c.topicId === topic.id);
+      const { retentionPct, masteredCount } = getTopicStats(topicCards);
+      const overdueCount = topicCards.filter((c) => isCardOverdue(c, todayStr)).length;
+      const dueTodayCount = topicCards.filter((c) => isCardDueTodayBangkok(c, todayStr)).length;
+      const newCount = topicCards.filter((c) => getCardStage(c) === 'new').length;
+      const startedCount = topicCards.length - newCount;
+      const urgency =
+        overdueCount * 100 +
+        (retentionPct !== null && retentionPct < 75 ? 50 : 0) +
+        dueTodayCount * 10 +
+        (startedCount > 0 && masteredCount < topicCards.length ? 20 : 0);
+      return {
+        topic,
+        topicCards,
+        retentionPct,
+        masteredCount,
+        overdueCount,
+        dueTodayCount,
+        newCount,
+        startedCount,
+        urgency,
+      };
+    })
+    .sort((a, b) => b.urgency - a.urgency || a.topic.title.localeCompare(b.topic.title));
+
+  let staggerSlotIdx = 0;
+  const updatedById = new Map<string, Topic>();
+
+  ranked.forEach((entry, idx) => {
+    const {
+      topic,
+      topicCards,
+      retentionPct,
+      masteredCount,
+      overdueCount,
+      dueTodayCount,
+      startedCount,
+    } = entry;
+
+    if (topicCards.length === 0) {
+      updatedById.set(topic.id, topic);
+      return;
+    }
+
+    const base = topic.srsSchedule
+      ? { ...getDefaultTopicSrsSchedule(globalDailyNewLimit), ...topic.srsSchedule }
+      : getDefaultTopicSrsSchedule(globalDailyNewLimit);
+
+    const computedTime =
+      options.baseStartTime && /^\d{2}:\d{2}$/.test(options.baseStartTime)
+        ? addMinutesToTimeStr(options.baseStartTime, idx * (options.timeSlotStepMin ?? 0))
+        : options.baseStartTime === ''
+          ? undefined
+          : base.startTime;
+
+    let nextSched: TopicSrsSchedule;
+
+    if (options.strategy === 'uniform') {
+      const rawStart =
+        options.staggerDays > 0
+          ? addDaysToBangkokDate(baseStart, idx * options.staggerDays)
+          : baseStart;
+      const snappedStart = snapDateToStudyDays(rawStart, baseStudyDays);
+
+      nextSched = {
+        ...base,
+        enabled: true,
+        priority: options.priority,
+        dailyNewLimit: Math.max(1, options.dailyNewPerTopic),
+        dailyReviewLimit: Math.max(5, options.dailyReviewLimit),
+        intervalMultiplier: options.intervalMultiplier,
+        maxIntervalDays: options.maxIntervalDays,
+        studyDays: [...baseStudyDays],
+        startDate: snappedStart,
+        startTime: computedTime,
+        targetMasteryDate: options.targetMasteryDate || undefined,
+        updatedAt: new Date().toISOString(),
+      };
+    } else {
+      // 'smart-stagger'
+      const isUrgent = overdueCount > 0 || (retentionPct !== null && retentionPct < 75);
+      const isMasteredMostly =
+        topicCards.length > 0 && masteredCount / topicCards.length >= 0.75 && dueTodayCount === 0;
+      const isUnstarted = startedCount === 0;
+
+      let topicStart = baseStart;
+      if (!isUrgent && isUnstarted && options.staggerDays > 0) {
+        topicStart = snapDateToStudyDays(
+          addDaysToBangkokDate(baseStart, staggerSlotIdx * options.staggerDays),
+          baseStudyDays
+        );
+        staggerSlotIdx += 1;
+      } else if (!isUrgent && isUnstarted && staggerSlotIdx === 0) {
+        staggerSlotIdx += 1;
+      }
+
+      if (isUrgent) {
+        nextSched = {
+          ...base,
+          enabled: true,
+          priority: 'intensive',
+          dailyNewLimit: Math.max(3, Math.min(options.dailyNewPerTopic, 8)),
+          dailyReviewLimit: Math.max(20, options.dailyReviewLimit),
+          intervalMultiplier: 0.8,
+          maxIntervalDays: 30,
+          studyDays: [...baseStudyDays],
+          startDate: todayStr,
+          startTime: computedTime,
+          targetMasteryDate: options.targetMasteryDate || base.targetMasteryDate,
+          pinnedDates: Array.from(new Set([...(base.pinnedDates ?? []), todayStr])).sort(),
+          skippedDates: (base.skippedDates ?? []).filter((d) => d !== todayStr),
+          updatedAt: new Date().toISOString(),
+        };
+      } else if (isMasteredMostly) {
+        const relaxedDays = baseStudyDays.length === 7 ? [0, 2, 4, 6] : [...baseStudyDays];
+        nextSched = {
+          ...base,
+          enabled: true,
+          priority: 'relaxed',
+          dailyNewLimit: Math.max(3, Math.min(options.dailyNewPerTopic, 6)),
+          dailyReviewLimit: Math.max(15, options.dailyReviewLimit),
+          intervalMultiplier: 1.25,
+          maxIntervalDays: 90,
+          studyDays: relaxedDays,
+          startDate: topicStart,
+          startTime: computedTime,
+          targetMasteryDate: options.targetMasteryDate || base.targetMasteryDate,
+          updatedAt: new Date().toISOString(),
+        };
+      } else {
+        const preset = TOPIC_PRIORITY_PRESETS[options.priority] ?? TOPIC_PRIORITY_PRESETS.standard;
+        nextSched = {
+          ...base,
+          enabled: true,
+          priority: options.priority,
+          dailyNewLimit: Math.max(1, options.dailyNewPerTopic),
+          dailyReviewLimit: Math.max(10, options.dailyReviewLimit),
+          intervalMultiplier: preset.multiplier,
+          maxIntervalDays: preset.defaultMaxInterval ?? 60,
+          studyDays: [...baseStudyDays],
+          startDate: topicStart,
+          startTime: computedTime,
+          targetMasteryDate: options.targetMasteryDate || base.targetMasteryDate,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    }
+
+    if (options.rescheduleMode !== 'none') {
+      workingCards = rescheduleTopicCards(
+        workingCards,
+        topic.id,
+        nextSched,
+        options.rescheduleMode,
+        todayStr
+      );
+    }
+
+    updatedById.set(topic.id, { ...topic, srsSchedule: nextSched });
+  });
+
+  const nextTopics = topics.map((t) => updatedById.get(t.id) ?? t);
+  return { nextTopics, nextCards: workingCards };
+}
+
 /**
  * Auto-balances topics for the current week according to SRS urgency:
  * - Overdue & low-retention topics get Today + full week study days
+ * - Unstarted new topics stagger every 1-2 days when many topics exist
  * - High-mastery topics get alternating days (T2-T4-T6-CN)
- * - Overdue & new cards are redistributed cleanly using `rescheduleTopicCards`
  */
 export function buildAutoOptimizedState(
   topics: Topic[],
@@ -738,58 +1014,28 @@ export function buildAutoOptimizedState(
   globalDailyNewLimit = 10,
   todayStr = getBangkokDateString()
 ): { nextTopics: Topic[]; nextCards: VocabCard[] } {
-  let workingCards = [...cards];
-  const nextTopics = topics.map((topic) => {
-    const topicCards = workingCards.filter((c) => c.topicId === topic.id);
-    if (topicCards.length === 0) return topic;
+  const unstartedCount = topics.filter((t) => {
+    const tc = cards.filter((c) => c.topicId === t.id);
+    return tc.length > 0 && tc.every((c) => getCardStage(c) === 'new');
+  }).length;
+  const perTopicNew = Math.max(4, Math.min(10, Math.round(globalDailyNewLimit * 0.7)));
 
-    const { retentionPct, masteredCount } = getTopicStats(topicCards);
-    const overdueCount = topicCards.filter((c) => isCardOverdue(c, todayStr)).length;
-    const dueTodayCount = topicCards.filter((c) => isCardDueTodayBangkok(c, todayStr)).length;
-    const base = topic.srsSchedule
-      ? { ...getDefaultTopicSrsSchedule(globalDailyNewLimit), ...topic.srsSchedule }
-      : getDefaultTopicSrsSchedule(globalDailyNewLimit);
-
-    let nextSched: TopicSrsSchedule = { ...base, enabled: true, updatedAt: new Date().toISOString() };
-
-    if (overdueCount > 0 || (retentionPct !== null && retentionPct < 75)) {
-      nextSched = {
-        ...nextSched,
-        priority: 'intensive',
-        intervalMultiplier: 0.8,
-        maxIntervalDays: 30,
-        studyDays: [...DEFAULT_STUDY_DAYS],
-        pinnedDates: Array.from(new Set([...(nextSched.pinnedDates ?? []), todayStr])).sort(),
-        skippedDates: (nextSched.skippedDates ?? []).filter((d) => d !== todayStr),
-      };
-    } else if (masteredCount / topicCards.length >= 0.75 && dueTodayCount === 0) {
-      nextSched = {
-        ...nextSched,
-        priority: 'relaxed',
-        intervalMultiplier: 1.25,
-        maxIntervalDays: 90,
-        studyDays: [0, 2, 4, 6], // T2, T4, T6, CN
-      };
-    } else {
-      nextSched = {
-        ...nextSched,
-        priority: 'standard',
-        intervalMultiplier: 1.0,
-        maxIntervalDays: 60,
-        studyDays: [...DEFAULT_STUDY_DAYS],
-      };
-    }
-
-    workingCards = rescheduleTopicCards(
-      workingCards,
-      topic.id,
-      nextSched,
-      'overdue-and-new',
-      todayStr
-    );
-
-    return { ...topic, srsSchedule: nextSched };
-  });
-
-  return { nextTopics, nextCards: workingCards };
+  return buildGlobalSrsUpdateState(
+    topics,
+    cards,
+    {
+      strategy: 'smart-stagger',
+      priority: 'standard',
+      dailyNewPerTopic: perTopicNew,
+      dailyReviewLimit: 30,
+      intervalMultiplier: 1.0,
+      maxIntervalDays: 60,
+      studyDays: [...DEFAULT_STUDY_DAYS],
+      startDate: todayStr,
+      staggerDays: unstartedCount >= 3 ? 2 : unstartedCount === 2 ? 1 : 0,
+      rescheduleMode: 'overdue-and-new',
+    },
+    globalDailyNewLimit,
+    todayStr
+  );
 }

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookmarkPlus,
   Brain,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -187,6 +188,9 @@ export const ListeningStudioTab: React.FC = () => {
     addCardsBulk,
     openTopicReview,
     openLibraryEditor,
+    openReviewSchedule,
+    practiceDeepLink,
+    clearPracticeDeepLink,
     createThinkingSession,
     logPractice,
   } = useApp();
@@ -216,6 +220,19 @@ export const ListeningStudioTab: React.FC = () => {
   const [showIpa, setShowIpa] = useState(false);
   const [isWorkspaceFullscreen, setIsWorkspaceFullscreen] = useState(false);
   const [activeLineIdx, setActiveLineIdx] = useState(0);
+
+  useEffect(() => {
+    const vid = practiceDeepLink?.listeningVideoId;
+    if (!vid) return;
+    if (state.listeningVideos.some((v) => v.id === vid)) {
+      setActiveVideoId(vid);
+      if (practiceDeepLink.listeningMode) {
+        setActiveMode(practiceDeepLink.listeningMode);
+      }
+      setActiveLineIdx(0);
+    }
+    clearPracticeDeepLink();
+  }, [practiceDeepLink, state.listeningVideos, clearPracticeDeepLink]);
 
   // Save & Batch-Note vocab to Library state (Thinking-Studio style)
   const [vocabTargetTopicId, setVocabTargetTopicId] = useState<string>(
@@ -1487,6 +1504,22 @@ export const ListeningStudioTab: React.FC = () => {
               <Brain size={14} /> Luyện tư duy
             </button>
 
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                openReviewSchedule({
+                  tab: 'overall',
+                  pillar: 'listening',
+                  targetId: activeVideo.id,
+                  subMode: activeMode,
+                })
+              }
+              title="Xếp lịch học cho video nghe này"
+            >
+              <CalendarClock size={14} /> Sắp xếp lịch
+            </button>
+
             <div className="segmented" aria-label="Trạng thái bài nghe">
               {(
                 [
@@ -2688,7 +2721,14 @@ export const ListeningStudioTab: React.FC = () => {
             <span className="pill">{filteredVideos.length} video</span>
           </div>
 
-          <div className="toolbar-group">
+          <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => openReviewSchedule({ tab: 'overall', pillar: 'listening' })}
+            >
+              <CalendarClock size={14} /> Sắp xếp lịch
+            </button>
             <button
               type="button"
               className={`btn btn-sm ${onlyCustomVideos ? 'btn-primary' : 'btn-secondary'}`}

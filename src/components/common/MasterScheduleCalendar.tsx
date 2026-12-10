@@ -2,12 +2,19 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Brain,
   Calendar,
   CalendarClock,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Headphones,
+  Layers,
   Play,
   Plus,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -18,7 +25,7 @@ import {
   getBangkokMonthParts,
   getStartOfBangkokWeekDateString,
 } from '../../lib/time';
-import { Topic } from '../../types';
+import { StudyPlanTask, StudyTaskPillar, Topic } from '../../types';
 import { TopicSrsScheduleModal } from './TopicSrsScheduleModal';
 
 export type CalendarViewMode = 'day' | 'week' | 'month';
@@ -33,6 +40,16 @@ interface MasterScheduleCalendarProps {
 }
 
 const WEEKDAY_NAMES = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+const PILLAR_META: Record<
+  StudyTaskPillar,
+  { label: string; pillCls: string; icon: React.ReactNode }
+> = {
+  flashcard: { label: 'Ôn thẻ', pillCls: 'pill-blue', icon: <Layers size={12} /> },
+  thinking: { label: 'Tư duy', pillCls: 'pill-purple', icon: <Brain size={12} /> },
+  translation: { label: 'Luyện dịch', pillCls: 'pill-amber', icon: <BookOpen size={12} /> },
+  listening: { label: 'Luyện nghe', pillCls: 'pill-teal', icon: <Headphones size={12} /> },
+};
 
 function formatViShortDate(dateStr: string): string {
   const [, m, d] = dateStr.split('-');
@@ -57,6 +74,10 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
     selectedCourseId,
     openTopicReview,
     scheduleTopicForDate,
+    toggleStudyTaskDone,
+    deleteStudyTask,
+    launchStudyTask,
+    openReviewSchedule,
   } = useApp();
 
   const todayStr = getBangkokDateString();
@@ -156,6 +177,63 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
     for (let day = 1; day <= monthMeta.daysInMonth; day += 1) monthCells.push(day);
   }
 
+  const renderTaskRow = (task: StudyPlanTask, dateStr: string) => {
+    const done = task.completedDates.includes(dateStr);
+    const meta = PILLAR_META[task.pillar];
+    return (
+      <div
+        key={task.id}
+        className={`planner-topic-row is-task-row ${done ? 'is-task-done' : ''}`}
+      >
+        <div className="planner-topic-main">
+          <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`task-check-btn ${done ? 'checked' : ''}`}
+              onClick={() => toggleStudyTaskDone(task.id, dateStr)}
+              title={done ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu đã hoàn thành'}
+            >
+              {done && <Check size={12} />}
+            </button>
+            {task.startTime && <code className="schedule-time-tag">{task.startTime}</code>}
+            <span className={`pill ${meta.pillCls}`}>
+              {meta.icon} {meta.label}
+            </span>
+            <strong className={done ? 'task-title-done' : ''}>{task.title}</strong>
+          </div>
+          <div className="toolbar-group small-text muted-text">
+            <span>~{task.durationMin} phút</span>
+            {task.repeatDays && task.repeatDays.length > 0 && (
+              <span>
+                • Lặp lại: {task.repeatDays.map((d) => WEEKDAY_NAMES[d]).join(', ')}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="toolbar-group">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => launchStudyTask(task)}
+          >
+            <Play size={13} /> Vào học
+          </button>
+          {allowEdit && (
+            <button
+              type="button"
+              className="icon-btn danger"
+              title="Xóa nhiệm vụ"
+              onClick={() => deleteStudyTask(task.id)}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="card stack-md">
       {/* Header + View Switcher (Ngày / Tuần / Tháng) */}
@@ -163,14 +241,14 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
         <div>
           <h3>
             <Calendar size={17} style={{ display: 'inline', verticalAlign: '-2px' }} /> Lịch học
-            chung (Ngày / Tuần / Tháng)
+            tổng hợp (Ngày / Tuần / Tháng)
           </h3>
           <p className="small-text muted-text">
-            Xem trước từng ngày/tuần/tháng sẽ học chủ đề nào và điều chỉnh trực tiếp
+            Theo dõi đồng thời lịch thẻ SRS và nhiệm vụ Luyện tư duy, Luyện dịch, Luyện nghe
           </p>
         </div>
 
-        <div className="toolbar-group">
+        <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
           <div className="segmented" role="tablist" aria-label="Chế độ xem lịch">
             <button
               type="button"
@@ -204,7 +282,11 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
           </div>
 
           {onOpenPlanner && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenPlanner}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => openReviewSchedule({ tab: 'overall', date: selectedDate })}
+            >
               <CalendarClock size={14} /> Sắp xếp lịch
             </button>
           )}
@@ -227,13 +309,14 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
         </div>
 
         {viewMode === 'day' && (
-          <div className="toolbar-group">
+          <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
             <span className={`pill ${workloadBadge(daySchedule.workloadLevel).cls}`}>
               {workloadBadge(daySchedule.workloadLevel).text}
             </span>
             <span className="small-text muted-text">
-              {daySchedule.activeTopics.length} chủ đề • {daySchedule.totalCards} thẻ (~
-              {daySchedule.totalEstimatedMinutes} phút)
+              {daySchedule.activeTopics.length} topic SRS ({daySchedule.totalCards} thẻ) •{' '}
+              {daySchedule.dayTasks.length} task (~
+              {daySchedule.totalEstimatedMinutes + daySchedule.totalTaskMinutes} phút)
             </span>
           </div>
         )}
@@ -244,28 +327,36 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
           ===================================================== */}
       {viewMode === 'day' && (
         <div className="stack-md">
-          {daySchedule.activeTopics.length === 0 ? (
+          {daySchedule.dayTasks.length === 0 && daySchedule.activeTopics.length === 0 ? (
             <div className="empty-box" style={{ padding: '1.5rem 1rem' }}>
               <p className="muted-text">
                 {daySchedule.isPast
                   ? 'Không có nhật ký ôn tập trong ngày này.'
-                  : 'Chưa có chủ đề nào được xếp vào ngày này.'}
+                  : 'Chưa có chủ đề SRS hoặc nhiệm vụ kỹ năng nào trong ngày này.'}
               </p>
             </div>
           ) : (
             <div className="planner-day-list">
+              {daySchedule.dayTasks.map((task) => renderTaskRow(task, selectedDate))}
+
               {daySchedule.activeTopics.map((item) => (
                 <div key={item.topic.id} className="planner-topic-row">
                   <div className="planner-topic-main">
-                    <div className="table-topic-cell">
+                    <div className="table-topic-cell" style={{ flexWrap: 'wrap' }}>
+                      {item.startTime && (
+                        <code className="schedule-time-tag">
+                          <Clock size={11} style={{ verticalAlign: '-1px' }} /> {item.startTime}
+                        </code>
+                      )}
                       <span
                         className="topic-dot"
                         style={{ backgroundColor: item.topic.color }}
                       />
                       <strong>{item.topic.title}</strong>
+                      <span className="pill pill-soft">SRS</span>
                       {item.isPinned && <span className="pill pill-purple">Đã ghim</span>}
                     </div>
-                    <div className="toolbar-group small-text muted-text">
+                    <div className="toolbar-group small-text muted-text" style={{ flexWrap: 'wrap' }}>
                       <span>{item.sourceLabel}</span>
                       {!daySchedule.isPast && (
                         <>
@@ -287,7 +378,7 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                     </div>
                   </div>
 
-                  <div className="toolbar-group">
+                  <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
                     {allowEdit && !daySchedule.isPast && (
                       <>
                         {selectedDate > todayStr && (
@@ -317,13 +408,13 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                               })
                             }
                           >
-                            Dời hôm sau <ArrowRight size={14} />
+                            Dời mai <ArrowRight size={14} />
                           </button>
                         )}
                         <button
                           type="button"
                           className="icon-btn"
-                          title="Chỉnh lịch SRS chủ đề"
+                          title="Chỉnh lịch SRS & thời gian bắt đầu"
                           onClick={() => setScheduleTopic(item.topic)}
                         >
                           <CalendarClock size={14} />
@@ -355,34 +446,48 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
             </div>
           )}
 
-          {/* Quick Add Topic to this Day */}
-          {allowEdit && !daySchedule.isPast && daySchedule.availableTopics.length > 0 && (
-            <div className="inline-input-row">
-              <select
-                aria-label="Chọn chủ đề thêm vào ngày"
-                value={addingTopicForDate}
-                onChange={(e) => setAddingTopicForDate(e.target.value)}
-              >
-                <option value="">+ Thêm chủ đề vào ngày {formatViShortDate(selectedDate)}...</option>
-                {daySchedule.availableTopics.map((item) => (
-                  <option key={item.topic.id} value={item.topic.id}>
-                    {item.topic.title} ({item.totalCardsInTopic} thẻ)
-                  </option>
-                ))}
-              </select>
+          {/* Quick Add Topic or Task to this Day */}
+          {allowEdit && !daySchedule.isPast && (
+            <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              {daySchedule.availableTopics.length > 0 && (
+                <div className="inline-input-row" style={{ flex: 1, minWidth: 240 }}>
+                  <select
+                    aria-label="Chọn chủ đề thêm vào ngày"
+                    value={addingTopicForDate}
+                    onChange={(e) => setAddingTopicForDate(e.target.value)}
+                  >
+                    <option value="">
+                      + Thêm chủ đề SRS vào {formatViShortDate(selectedDate)}...
+                    </option>
+                    {daySchedule.availableTopics.map((item) => (
+                      <option key={item.topic.id} value={item.topic.id}>
+                        {item.topic.title} ({item.totalCardsInTopic} thẻ)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!addingTopicForDate}
+                    onClick={() => {
+                      if (!addingTopicForDate) return;
+                      scheduleTopicForDate(addingTopicForDate, selectedDate, {
+                        mode: 'add-or-pull',
+                      });
+                      setAddingTopicForDate('');
+                    }}
+                  >
+                    <Plus size={14} /> Thêm topic
+                  </button>
+                </div>
+              )}
+
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!addingTopicForDate}
-                onClick={() => {
-                  if (!addingTopicForDate) return;
-                  scheduleTopicForDate(addingTopicForDate, selectedDate, {
-                    mode: 'add-or-pull',
-                  });
-                  setAddingTopicForDate('');
-                }}
+                className="btn btn-ghost btn-sm"
+                onClick={() => openReviewSchedule({ tab: 'overall', date: selectedDate })}
               >
-                <Plus size={14} /> Thêm vào ngày này
+                <Plus size={14} /> Thêm task Ôn thẻ / Tư duy / Nghe
               </button>
             </div>
           )}
@@ -413,13 +518,57 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                     <strong>{WEEKDAY_NAMES[day.weekdayIdx]}</strong>{' '}
                     <span className="small-text muted-text">{formatViShortDate(day.dateStr)}</span>
                   </div>
-                  {day.totalCards > 0 && (
-                    <span className={`pill ${badge.cls}`}>{day.totalCards} thẻ</span>
-                  )}
+                  <div className="toolbar-group" style={{ gap: '0.2rem' }}>
+                    {day.totalCards > 0 && (
+                      <span className={`pill ${badge.cls}`}>{day.totalCards} thẻ</span>
+                    )}
+                    {day.dayTasks.length > 0 && (
+                      <span className="pill pill-purple">{day.dayTasks.length} task</span>
+                    )}
+                  </div>
                 </button>
 
                 <div className="week-day-topics">
-                  {day.activeTopics.length === 0 ? (
+                  {day.dayTasks.map((task) => {
+                    const done = task.completedDates.includes(day.dateStr);
+                    const meta = PILLAR_META[task.pillar];
+                    return (
+                      <div key={task.id} className={`week-topic-chip is-task-chip ${done ? 'is-done' : ''}`}>
+                        <button
+                          type="button"
+                          className="week-topic-title-btn"
+                          onClick={() => launchStudyTask(task)}
+                          title={`${meta.label}: ${task.title} (~${task.durationMin}p)`}
+                        >
+                          {meta.icon}
+                          <span className="week-topic-name">
+                            {task.startTime ? `${task.startTime} ` : ''}
+                            {task.title}
+                          </span>
+                        </button>
+                        {allowEdit && (
+                          <div className="week-topic-actions">
+                            <button
+                              type="button"
+                              className="week-mini-btn"
+                              onClick={() => toggleStudyTaskDone(task.id, day.dateStr)}
+                            >
+                              {done ? '✓ Xong' : 'Đánh dấu'}
+                            </button>
+                            <button
+                              type="button"
+                              className="week-mini-btn danger"
+                              onClick={() => deleteStudyTask(task.id)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {day.activeTopics.length === 0 && day.dayTasks.length === 0 ? (
                     <span className="small-text muted-text" style={{ opacity: 0.75 }}>
                       {day.isPast ? 'Không ôn' : 'Trống'}
                     </span>
@@ -436,7 +585,10 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                             className="topic-dot"
                             style={{ backgroundColor: item.topic.color }}
                           />
-                          <span className="week-topic-name">{item.topic.title}</span>
+                          <span className="week-topic-name">
+                            {item.startTime ? `${item.startTime} ` : ''}
+                            {item.topic.title}
+                          </span>
                           {item.totalPlannedCards > 0 && (
                             <span className="week-topic-count">{item.totalPlannedCards}</span>
                           )}
@@ -444,6 +596,14 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
 
                         {allowEdit && !day.isPast && (
                           <div className="week-topic-actions">
+                            <button
+                              type="button"
+                              className="week-mini-btn"
+                              title="Chỉnh lịch SRS chủ đề"
+                              onClick={() => setScheduleTopic(item.topic)}
+                            >
+                              SRS
+                            </button>
                             {day.dateStr > todayStr && (
                               <button
                                 type="button"
@@ -541,11 +701,13 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
               const isPast = dateStr < todayStr;
               const isSelected = dateStr === selectedDate;
               const activeTopics = summary?.activeTopics ?? [];
+              const dayTasks: StudyPlanTask[] = summary?.dayTasks ?? [];
               const totalCount = summary?.totalCards ?? 0;
+              const totalItems = activeTopics.length + dayTasks.length;
 
               const heatLevel =
                 isPast || isToday
-                  ? totalCount <= 0
+                  ? totalCount + dayTasks.length <= 0
                     ? 0
                     : totalCount <= 3
                       ? 1
@@ -564,33 +726,45 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                   className={`calendar-cell calendar-cell-rich heat-${heatLevel} ${
                     isToday ? 'is-today' : ''
                   } ${isSelected ? 'is-selected' : ''}`}
-                  title={`${formatViFullDate(dateStr)}: ${activeTopics
-                    .map((t: { topic: Topic }) => t.topic.title)
-                    .join(', ')}`}
+                  title={`${formatViFullDate(dateStr)}: ${totalCount} thẻ • ${dayTasks.length} task`}
                 >
                   <div className="calendar-cell-top">
                     <span className="calendar-day-num">{day}</span>
-                    {totalCount > 0 && (
+                    {(totalCount > 0 || dayTasks.length > 0) && (
                       <span className={isPast ? 'calendar-rev-dot' : 'calendar-due-tag'}>
-                        {totalCount}
+                        {totalCount > 0 ? `${totalCount}` : ''}
+                        {dayTasks.length > 0 ? `${totalCount > 0 ? '+' : ''}${dayTasks.length}t` : ''}
                       </span>
                     )}
                   </div>
 
-                  {activeTopics.length > 0 && (
+                  {totalItems > 0 && (
                     <div className="calendar-topic-dots-row">
-                      {activeTopics.slice(0, compactDashboard ? 3 : 2).map((item: { topic: Topic }) => (
+                      {dayTasks.slice(0, 1).map((t) => (
                         <span
-                          key={item.topic.id}
+                          key={t.id}
                           className="calendar-mini-topic-pill"
-                          style={{ borderLeftColor: item.topic.color }}
+                          style={{ borderLeftColor: 'var(--purple)' }}
                         >
-                          {item.topic.title}
+                          {t.startTime ? `${t.startTime} ` : ''}
+                          {t.title}
                         </span>
                       ))}
-                      {activeTopics.length > (compactDashboard ? 3 : 2) && (
+                      {activeTopics
+                        .slice(0, Math.max(0, (compactDashboard ? 3 : 2) - Math.min(1, dayTasks.length)))
+                        .map((item: { topic: Topic; startTime?: string }) => (
+                          <span
+                            key={item.topic.id}
+                            className="calendar-mini-topic-pill"
+                            style={{ borderLeftColor: item.topic.color }}
+                          >
+                            {item.startTime ? `${item.startTime} ` : ''}
+                            {item.topic.title}
+                          </span>
+                        ))}
+                      {totalItems > (compactDashboard ? 3 : 2) && (
                         <span className="calendar-more-tag">
-                          +{activeTopics.length - (compactDashboard ? 3 : 2)}
+                          +{totalItems - (compactDashboard ? 3 : 2)}
                         </span>
                       )}
                     </div>
@@ -602,42 +776,89 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
 
           {/* Selected Day Detail right below Month Grid */}
           <div className="calendar-detail-box">
-            <div className="toolbar-row">
+            <div className="toolbar-row" style={{ flexWrap: 'wrap' }}>
               <strong className="small-text">
                 Ngày {formatViFullDate(selectedDate)} {selectedDate === todayStr && '(Hôm nay)'}
               </strong>
-              <div className="toolbar-group">
+              <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
                 <span className="small-text muted-text">
                   {daySchedule.isPast
                     ? `${daySchedule.totalCards} lượt đã ôn`
-                    : `${daySchedule.activeTopics.length} chủ đề • ${daySchedule.totalCards} thẻ`}
+                    : `${daySchedule.activeTopics.length} chủ đề (${daySchedule.totalCards} thẻ) • ${daySchedule.dayTasks.length} task`}
                 </span>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => setViewMode('day')}
                 >
-                  Xem chi tiết ngày
+                  Chi tiết ngày
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openReviewSchedule({ tab: 'overall', date: selectedDate })}
+                >
+                  <CalendarClock size={13} /> Mở Tổng sắp xếp
                 </button>
               </div>
             </div>
 
-            {daySchedule.activeTopics.length === 0 ? (
+            {daySchedule.dayTasks.length === 0 && daySchedule.activeTopics.length === 0 ? (
               <p className="small-text muted-text">
                 {daySchedule.isPast
                   ? 'Không có nhật ký ôn tập trong ngày này.'
-                  : 'Chưa có chủ đề nào xếp vào ngày này.'}
+                  : 'Chưa có chủ đề hay nhiệm vụ nào xếp vào ngày này.'}
               </p>
             ) : (
               <div className="calendar-topic-list">
+                {daySchedule.dayTasks.map((task) => {
+                  const meta = PILLAR_META[task.pillar];
+                  const done = task.completedDates.includes(selectedDate);
+                  return (
+                    <div key={task.id} className="calendar-topic-item">
+                      {task.startTime && <code className="schedule-time-tag">{task.startTime}</code>}
+                      <span className={`pill ${meta.pillCls}`}>
+                        {meta.icon} {meta.label}
+                      </span>
+                      <span className={`calendar-topic-name ${done ? 'task-title-done' : ''}`}>
+                        {task.title}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => toggleStudyTaskDone(task.id, selectedDate)}
+                      >
+                        {done ? '✓ Xong' : 'Hoàn thành'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => launchStudyTask(task)}
+                      >
+                        Vào học
+                      </button>
+                    </div>
+                  );
+                })}
+
                 {daySchedule.activeTopics.map((r) => (
                   <div key={r.topic.id} className="calendar-topic-item">
+                    {r.startTime && <code className="schedule-time-tag">{r.startTime}</code>}
                     <span
                       className="topic-dot"
                       style={{ backgroundColor: r.topic.color }}
                     />
                     <span className="calendar-topic-name">{r.topic.title}</span>
                     <span className="pill">{r.totalPlannedCards} thẻ</span>
+                    {allowEdit && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setScheduleTopic(r.topic)}
+                      >
+                        SRS
+                      </button>
+                    )}
                     {allowEdit && !daySchedule.isPast && selectedDate > todayStr && (
                       <button
                         type="button"

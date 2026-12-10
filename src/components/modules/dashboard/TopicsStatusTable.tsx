@@ -11,7 +11,7 @@ interface TopicsStatusTableProps {
 }
 
 export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuery }) => {
-  const { state, selectedCourseId, setSelectedCourseId, openTopicReview } = useApp();
+  const { state, selectedCourseId, setSelectedCourseId, openTopicReview, openReviewSchedule } = useApp();
   const [statusFilter, setStatusFilter] = useState<'all' | TopicUrgencyStatus>('all');
   const [scheduleTopic, setScheduleTopic] = useState<Topic | null>(null);
 
@@ -52,7 +52,14 @@ export const TopicsStatusTable: React.FC<TopicsStatusTableProps> = ({ searchQuer
           </p>
         </div>
 
-        <div className="toolbar-group">
+        <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => openReviewSchedule({ tab: 'topics-srs' })}
+          >
+            <CalendarClock size={14} /> Sắp xếp toàn bộ SRS
+          </button>
           <select
             aria-label="Lọc theo course"
             value={selectedCourseId}

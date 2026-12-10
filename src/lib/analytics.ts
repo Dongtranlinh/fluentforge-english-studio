@@ -186,6 +186,9 @@ export function buildTodaySessionQueue(
     const sched = topic?.srsSchedule;
     if (sched?.enabled) {
       const isPinnedToday = sched.pinnedDates?.includes(todayStr) ?? false;
+      if (!isPinnedToday && sched.startDate && sched.startDate > todayStr) {
+        continue;
+      }
       if (!isPinnedToday && sched.studyDays.length > 0 && !sched.studyDays.includes(todayWeekday)) {
         continue;
       }

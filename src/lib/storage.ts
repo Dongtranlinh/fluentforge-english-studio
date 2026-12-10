@@ -31,6 +31,14 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
             Array.isArray(t.srsSchedule.studyDays) && t.srsSchedule.studyDays.length > 0
               ? t.srsSchedule.studyDays
               : [0, 1, 2, 3, 4, 5, 6],
+          startDate:
+            typeof t.srsSchedule.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.srsSchedule.startDate)
+              ? t.srsSchedule.startDate
+              : undefined,
+          startTime:
+            typeof t.srsSchedule.startTime === 'string' && /^\d{2}:\d{2}$/.test(t.srsSchedule.startTime)
+              ? t.srsSchedule.startTime
+              : undefined,
           pinnedDates: Array.isArray(t.srsSchedule.pinnedDates)
             ? t.srsSchedule.pinnedDates.filter((d): d is string => typeof d === 'string')
             : undefined,
@@ -131,6 +139,38 @@ export function normalizeAppState(candidate: Partial<AppDataState>): AppDataStat
       candidate.listeningProgress && typeof candidate.listeningProgress === 'object'
         ? candidate.listeningProgress
         : {},
+    studyTasks: (Array.isArray(candidate.studyTasks) ? candidate.studyTasks : [])
+      .filter((task) => Boolean(task && typeof task.id === 'string' && typeof task.title === 'string'))
+      .map((task) => ({
+        ...task,
+        pillar:
+          task.pillar === 'flashcard' ||
+          task.pillar === 'thinking' ||
+          task.pillar === 'translation' ||
+          task.pillar === 'listening'
+            ? task.pillar
+            : ('flashcard' as const),
+        date:
+          typeof task.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.date)
+            ? task.date
+            : getBangkokDateString(),
+        startTime:
+          typeof task.startTime === 'string' && /^\d{2}:\d{2}$/.test(task.startTime)
+            ? task.startTime
+            : undefined,
+        durationMin:
+          typeof task.durationMin === 'number' && task.durationMin > 0
+            ? Math.min(240, Math.round(task.durationMin))
+            : 15,
+        repeatDays: Array.isArray(task.repeatDays)
+          ? task.repeatDays.filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6)
+          : undefined,
+        completedDates: Array.isArray(task.completedDates)
+          ? task.completedDates.filter((d): d is string => typeof d === 'string')
+          : [],
+        createdAt: typeof task.createdAt === 'string' ? task.createdAt : new Date().toISOString(),
+        updatedAt: typeof task.updatedAt === 'string' ? task.updatedAt : new Date().toISOString(),
+      })),
     settings: {
       ...seed.settings,
       ...(candidate.settings ?? {}),
@@ -225,6 +265,7 @@ function toSupabaseError(err: { message?: string; code?: string; hint?: string }
 export function isUntouchedSeedState(state: AppDataState): boolean {
   const seed = createInitialSeedState();
   if (state.practiceLogs.length > 0) return false;
+  if ((state.studyTasks?.length ?? 0) > 0) return false;
   if (state.completedTranslationIds.length > 0) return false;
   if (Object.keys(state.listeningProgress).length > 0) return false;
   if (state.courses.length !== seed.courses.length) return false;
@@ -236,6 +277,7 @@ export function isUntouchedSeedState(state: AppDataState): boolean {
   if (state.translationParagraphs.length !== seed.translationParagraphs.length) return false;
   if (state.translationSentences.length !== seed.translationSentences.length) return false;
   if (state.customClozeItems.length !== seed.customClozeItems.length) return false;
+  if (state.topics.some((t) => Boolean(t.srsSchedule?.enabled))) return false;
   if (state.cards.some((c) => c.totalReviews > 0 || c.repetitions > 0)) return false;
   if (state.topics.some((t, i) => t.id !== seed.topics[i]?.id || t.title !== seed.topics[i]?.title)) {
     return false;
@@ -338,13 +380,33 @@ export async function pushStateToSupabase(
               category: t.category,
               color: t.color,
               source_session_id: t.sourceSessionId ?? null,
+              srs_schedule: t.srsSchedule ?? null,
               created_at: t.createdAt,
             })),
             { onConflict: 'id' }
           )
         : { error: null };
     if (topicsUpsertErr) {
-      throw toSupabaseError(topicsUpsertErr);
+      const topicErrMsg = topicsUpsertErr.message || '';
+      if (topicErrMsg.includes('srs_schedule') || topicsUpsertErr.code === 'PGRST204') {
+        const { error: legacyTopicErr } = await client.from('topics').upsert(
+          state.topics.map((t) => ({
+            id: t.id,
+            user_id: userId,
+            course_id: t.courseId,
+            title: t.title,
+            description: t.description,
+            category: t.category,
+            color: t.color,
+            source_session_id: t.sourceSessionId ?? null,
+            created_at: t.createdAt,
+          })),
+          { onConflict: 'id' }
+        );
+        if (legacyTopicErr) throw toSupabaseError(legacyTopicErr);
+      } else {
+        throw toSupabaseError(topicsUpsertErr);
+      }
     }
 
   const { data: remoteTopics } = await client.from('topics').select('id').eq('user_id', userId);
@@ -464,6 +526,51 @@ export async function pushStateToSupabase(
         .delete()
         .eq('user_id', userId)
         .in('id', removedSessionIds);
+    }
+  }
+
+  // Optional study_tasks mirror (silently skipped if user hasn't added study_tasks table yet)
+  if (Array.isArray(state.studyTasks)) {
+    const { error: tasksUpsertErr } =
+      state.studyTasks.length > 0
+        ? await client.from('study_tasks').upsert(
+            state.studyTasks.map((task) => ({
+              id: task.id,
+              user_id: userId,
+              title: task.title,
+              pillar: task.pillar,
+              date: task.date,
+              start_time: task.startTime ?? null,
+              duration_min: task.durationMin,
+              target_id: task.targetId ?? null,
+              sub_mode: task.subMode ?? null,
+              notes: task.notes ?? null,
+              repeat_days: task.repeatDays ?? [],
+              completed_dates: task.completedDates ?? [],
+              created_at: task.createdAt,
+              updated_at: task.updatedAt,
+            })),
+            { onConflict: 'id' }
+          )
+        : { error: null };
+    if (!tasksUpsertErr) {
+      const { data: remoteTasks } = await client
+        .from('study_tasks')
+        .select('id')
+        .eq('user_id', userId);
+      if (remoteTasks) {
+        const localTaskIds = new Set(state.studyTasks.map((t) => t.id));
+        const removedTaskIds = remoteTasks
+          .map((r) => r.id as string)
+          .filter((id) => !localTaskIds.has(id));
+        if (removedTaskIds.length > 0) {
+          await client
+            .from('study_tasks')
+            .delete()
+            .eq('user_id', userId)
+            .in('id', removedTaskIds);
+        }
+      }
     }
   }
   } catch (mirrorErr) {

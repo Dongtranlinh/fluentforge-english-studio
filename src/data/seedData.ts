@@ -851,6 +851,7 @@ export function createInitialSeedState(): AppDataState {
     ],
     listeningVideos: INITIAL_LISTENING_VIDEOS,
     listeningProgress: {},
+    studyTasks: [],
     practiceLogs: [],
     settings: {
       theme: 'light',

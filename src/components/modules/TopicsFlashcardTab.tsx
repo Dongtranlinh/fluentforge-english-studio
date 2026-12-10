@@ -111,6 +111,7 @@ export const TopicsFlashcardTab: React.FC = () => {
     setReviewFocusActive,
     reviewCard,
     openLibraryEditor,
+    openReviewSchedule,
   } = useApp();
 
   const [studyScope, setStudyScope] = useState<'due' | 'all'>('all');
@@ -544,6 +545,20 @@ export const TopicsFlashcardTab: React.FC = () => {
                     </div>
                   </>
                 )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    openReviewSchedule({
+                      tab: 'overall',
+                      pillar: 'flashcard',
+                      topicId: effectiveTopicId !== 'all' ? effectiveTopicId : undefined,
+                      subMode: reviewSubMode,
+                    })
+                  }
+                >
+                  <CalendarClock size={14} /> Sắp xếp lịch
+                </button>
                 {expandButton}
               </div>
             </div>

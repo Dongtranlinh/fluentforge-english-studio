@@ -3,6 +3,7 @@ import {
   Bell,
   BookOpen,
   Brain,
+  CalendarClock,
   Cloud,
   Headphones,
   Layers,
@@ -34,7 +35,9 @@ const Shell: React.FC = () => {
     reviewFocusActive,
     setReviewFocusActive,
     selectedCourseId,
+    practiceMainTab,
     startTodaySession,
+    openReviewSchedule,
     user,
     lanSyncConnected,
     syncStatus,
@@ -209,6 +212,26 @@ const Shell: React.FC = () => {
                   })}
                 </span>
               )}
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                title="Mở Sắp xếp lịch học & SRS"
+                onClick={() => {
+                  if (activeTab === 'practice') {
+                    openReviewSchedule({ tab: 'overall', pillar: practiceMainTab });
+                  } else if (activeTab === 'listening') {
+                    openReviewSchedule({ tab: 'overall', pillar: 'listening' });
+                  } else if (activeTab === 'library') {
+                    openReviewSchedule({ tab: 'topics-srs' });
+                  } else {
+                    openReviewSchedule({ tab: 'overall' });
+                  }
+                }}
+              >
+                <CalendarClock size={15} />
+                <span className="hide-mobile">Sắp xếp lịch</span>
+              </button>
 
               <button
                 className="icon-btn"

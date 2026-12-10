@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, Check, RotateCcw, Sparkles, X } from 'lucide-react';
+import { CalendarClock, Check, Clock, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
   buildTopicSrsSuggestion,
@@ -8,6 +8,7 @@ import {
   previewSrsMilestones,
   TOPIC_PRIORITY_PRESETS,
 } from '../../lib/srs';
+import { addDaysToBangkokDate, getBangkokDateString } from '../../lib/time';
 import { Topic, TopicSrsSchedule, TopicStudyPriority } from '../../types';
 
 interface TopicSrsScheduleModalProps {
@@ -16,9 +17,11 @@ interface TopicSrsScheduleModalProps {
 }
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const TIME_PRESETS = ['07:00', '12:30', '19:30', '21:00'];
 
 export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ topic, onClose }) => {
   const { state, updateTopicSrsSchedule } = useApp();
+  const todayStr = getBangkokDateString();
 
   const topicCards = useMemo(
     () => state.cards.filter((c) => c.topicId === topic.id),
@@ -50,9 +53,19 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
       buildTopicSrsSuggestion(
         topicCards,
         state.settings.dailyNewLimit,
-        draft.targetMasteryDate
+        draft.targetMasteryDate,
+        todayStr,
+        draft.startDate,
+        draft.startTime
       ),
-    [topicCards, state.settings.dailyNewLimit, draft.targetMasteryDate]
+    [
+      topicCards,
+      state.settings.dailyNewLimit,
+      draft.targetMasteryDate,
+      todayStr,
+      draft.startDate,
+      draft.startTime,
+    ]
   );
 
   const milestones = useMemo(() => previewSrsMilestones(draft), [draft]);
@@ -71,7 +84,7 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
   const toggleStudyDay = (dayIdx: number) => {
     setDraft((prev) => {
       const exists = prev.studyDays.includes(dayIdx);
-      if (exists && prev.studyDays.length <= 1) return prev; // keep at least 1 day
+      if (exists && prev.studyDays.length <= 1) return prev;
       const nextDays = exists
         ? prev.studyDays.filter((d) => d !== dayIdx)
         : [...prev.studyDays, dayIdx].sort((a, b) => a - b);
@@ -83,6 +96,8 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
     setDraft((prev) => ({
       ...suggestion.recommendedSchedule,
       enabled: true,
+      startDate: prev.startDate ?? suggestion.recommendedSchedule.startDate,
+      startTime: prev.startTime ?? suggestion.recommendedSchedule.startTime,
       pinnedDates: prev.pinnedDates,
       skippedDates: prev.skippedDates,
     }));
@@ -119,7 +134,7 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
               <span className="topic-dot" style={{ backgroundColor: topic.color }} />
               <h3>Lịch học Spaced Repetition — {topic.title}</h3>
             </div>
-            <div className="toolbar-group">
+            <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
               <span className="pill">{suggestion.stats.total} thẻ</span>
               <span className="pill pill-soft">Mới: {suggestion.stats.newCount}</span>
               <span className="pill pill-amber">Đang học: {suggestion.stats.learningCount}</span>
@@ -181,6 +196,109 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
               </span>
             </span>
           </label>
+
+          {/* NEW: Start Date & Start Time section */}
+          <div className="srs-start-time-panel stack-sm">
+            <div className="toolbar-row">
+              <strong className="small-text">
+                <Clock size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> Thời gian bắt
+                đầu học chủ đề (Tuân thủ SM-2)
+              </strong>
+              {(draft.startDate || draft.startTime) && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      startDate: undefined,
+                      startTime: undefined,
+                    }))
+                  }
+                >
+                  Xóa mốc bắt đầu
+                </button>
+              )}
+            </div>
+
+            <div className="grid-2">
+              <div className="stack-sm">
+                <label className="field">
+                  <span>Ngày bắt đầu mở thẻ mới</span>
+                  <input
+                    type="date"
+                    value={draft.startDate ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        enabled: true,
+                        startDate: e.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                  {[
+                    { label: 'Hôm nay', offset: 0 },
+                    { label: 'Ngày mai', offset: 1 },
+                    { label: '+3 ngày', offset: 3 },
+                    { label: '+7 ngày', offset: 7 },
+                  ].map((opt) => {
+                    const d = addDaysToBangkokDate(todayStr, opt.offset);
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        className={`pill ${draft.startDate === d ? 'pill-blue' : 'pill-soft'}`}
+                        style={{ border: 'none', cursor: 'pointer' }}
+                        onClick={() =>
+                          setDraft((prev) => ({ ...prev, enabled: true, startDate: d }))
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="stack-sm">
+                <label className="field">
+                  <span>Khung giờ học ưu tiên trong ngày</span>
+                  <input
+                    type="time"
+                    value={draft.startTime ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        enabled: true,
+                        startTime: e.target.value || undefined,
+                      }))
+                    }
+                  />
+                </label>
+                <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                  {TIME_PRESETS.map((tm) => (
+                    <button
+                      key={tm}
+                      type="button"
+                      className={`pill ${draft.startTime === tm ? 'pill-teal' : 'pill-soft'}`}
+                      style={{ border: 'none', cursor: 'pointer', fontFamily: 'var(--font-mono)' }}
+                      onClick={() =>
+                        setDraft((prev) => ({ ...prev, enabled: true, startTime: tm }))
+                      }
+                    >
+                      {tm}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <span className="small-text muted-text">
+              Thẻ mới sẽ mở dần từ ngày bắt đầu theo giới hạn thẻ/ngày; các thẻ đã ôn trước đó vẫn giữ nguyên chu kỳ lặp lại SM-2.
+            </span>
+          </div>
 
           {/* Priority Presets */}
           <div className="stack-sm">
@@ -245,7 +363,7 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
             </label>
 
             <label className="field">
-              <span>Ngày mục tiêu (tùy chọn)</span>
+              <span>Ngày mục tiêu hoàn thành</span>
               <input
                 type="date"
                 value={draft.targetMasteryDate ?? ''}
@@ -262,9 +380,7 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
 
           <div className="grid-2">
             <label className="field">
-              <span>
-                Hệ số giãn cách SM-2 ({draft.intervalMultiplier.toFixed(2)}x)
-              </span>
+              <span>Hệ số giãn cách SM-2 ({draft.intervalMultiplier.toFixed(2)}x)</span>
               <input
                 type="range"
                 min={0.5}
@@ -305,9 +421,40 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
 
           {/* Study Days */}
           <div className="stack-sm">
-            <span className="small-text muted-text" style={{ fontWeight: 700 }}>
-              Các ngày học trong tuần (Asia/Bangkok)
-            </span>
+            <div className="toolbar-row">
+              <span className="small-text muted-text" style={{ fontWeight: 700 }}>
+                Các ngày học trong tuần (Asia/Bangkok)
+              </span>
+              <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, enabled: true, studyDays: [0, 1, 2, 3, 4, 5, 6] }))
+                  }
+                >
+                  Cả tuần
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, enabled: true, studyDays: [0, 2, 4, 6] }))
+                  }
+                >
+                  T2-T4-T6-CN
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, enabled: true, studyDays: [1, 3, 5] }))
+                  }
+                >
+                  T3-T5-T7
+                </button>
+              </div>
+            </div>
             <div className="weekday-picker">
               {WEEKDAY_LABELS.map((lbl, idx) => {
                 const active = draft.studyDays.includes(idx);
@@ -330,7 +477,7 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
             <div className="small-text">
               <CalendarClock size={14} style={{ verticalAlign: '-2px' }} />{' '}
               <strong>Lộ trình giãn cách dự kiến (khi bấm “Nhớ”):</strong>{' '}
-              {milestones.map((d, i) => `Lần ${i + 1}: ${d} ngày`).join(' → ')}
+              <code>{milestones.map((d, i) => `Lần ${i + 1}: ${d} ngày`).join(' → ')}</code>
             </div>
           </div>
 
@@ -346,10 +493,10 @@ export const TopicSrsScheduleModal: React.FC<TopicSrsScheduleModalProps> = ({ to
                 }
               >
                 <option value="overdue-and-new">
-                  Tái phân bổ thẻ quá hạn &amp; thẻ mới đều vào các ngày học sắp tới (Khuyên dùng)
+                  Rải thẻ mới từ ngày bắt đầu &amp; dọn thẻ quá hạn theo SM-2 (Khuyên dùng)
                 </option>
                 <option value="all-pending">
-                  Sắp xếp lại toàn bộ thẻ đang chờ về đúng ngày học trong tuần
+                  Dời toàn bộ thẻ đang chờ về đúng ngày bắt đầu &amp; các thứ đã chọn
                 </option>
                 <option value="none">
                   Giữ nguyên ngày hiện tại, chỉ áp dụng cho các lần ôn sau

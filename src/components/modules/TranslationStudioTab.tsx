@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CalendarClock,
   Check,
   CheckCircle2,
   ClipboardPaste,
@@ -41,6 +42,9 @@ export const TranslationStudioTab: React.FC = () => {
     logPractice,
     setActiveTab,
     openLibraryEditor,
+    openReviewSchedule,
+    practiceDeepLink,
+    clearPracticeDeepLink,
   } = useApp();
 
   const [view, setView] = useState<ActiveTranslationView>({ kind: 'home' });
@@ -87,6 +91,24 @@ export const TranslationStudioTab: React.FC = () => {
   const [evalLoading, setEvalLoading] = useState(false);
   const [evalError, setEvalError] = useState('');
   const [hideViInArticle, setHideViInArticle] = useState(false);
+
+  useEffect(() => {
+    const tid = practiceDeepLink?.translationTargetId;
+    if (!tid) return;
+    if (tid === 'sentences') {
+      setView({ kind: 'sentence', topicName: 'random', cursor: 0 });
+    } else if (state.translationParagraphs.some((p) => p.id === tid)) {
+      setView({ kind: 'paragraph', paragraphId: tid });
+    } else if (state.bilingualArticles.some((a) => a.id === tid)) {
+      setView({ kind: 'article', articleId: tid });
+    }
+    clearPracticeDeepLink();
+  }, [
+    practiceDeepLink,
+    state.translationParagraphs,
+    state.bilingualArticles,
+    clearPracticeDeepLink,
+  ]);
 
   // Combine built-in translationSentences + user vocab cards with examples
   const allSentences: TranslationSentenceItem[] = useMemo(() => {
@@ -649,25 +671,35 @@ export const TranslationStudioTab: React.FC = () => {
     <div className="stack-lg">
       {/* Banner Header */}
       <section className="translation-hero-banner">
-        <div className="stack-sm">
-          <div className="toolbar-group">
-            <BookOpen size={20} />
-            <h2 style={{ fontSize: '1.45rem' }}>Đọc &amp; dịch.</h2>
-            <span className="pill">
-              {allSentences.length} câu • {totalParagraphs + state.bilingualArticles.length} bài
-            </span>
+        <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.6rem' }}>
+          <div className="stack-sm">
+            <div className="toolbar-group">
+              <BookOpen size={20} />
+              <h2 style={{ fontSize: '1.45rem' }}>Đọc &amp; dịch.</h2>
+              <span className="pill">
+                {allSentences.length} câu • {totalParagraphs + state.bilingualArticles.length} bài
+              </span>
+            </div>
+            <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+              <span className="pill pill-soft">
+                <Newspaper size={13} /> Đọc bài song ngữ
+              </span>
+              <span className="pill pill-soft">
+                <Globe size={13} /> Dịch hai chiều Anh–Việt
+              </span>
+              <span className="pill pill-soft">
+                <CheckCircle2 size={13} /> Chấm từng bản dịch
+              </span>
+            </div>
           </div>
-          <div className="toolbar-group">
-            <span className="pill pill-soft">
-              <Newspaper size={13} /> Đọc bài song ngữ
-            </span>
-            <span className="pill pill-soft">
-              <Globe size={13} /> Dịch hai chiều Anh–Việt
-            </span>
-            <span className="pill pill-soft">
-              <CheckCircle2 size={13} /> Chấm từng bản dịch
-            </span>
-          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => openReviewSchedule({ tab: 'overall', pillar: 'translation' })}
+          >
+            <CalendarClock size={14} /> Sắp xếp lịch
+          </button>
         </div>
       </section>
 

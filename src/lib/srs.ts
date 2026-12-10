@@ -138,11 +138,21 @@ export function calculateNextReview(
   easeFactor = Math.max(1.3, Number((easeFactor + delta).toFixed(2)));
 
   const nextDate = new Date(now);
+  let nextReviewIso: string;
   if (interval === 0) {
     // Review again in 10 minutes
     nextDate.setMinutes(nextDate.getMinutes() + 10);
+    nextReviewIso = nextDate.toISOString();
+  } else if (
+    topicSchedule?.enabled &&
+    topicSchedule.startTime &&
+    /^\d{2}:\d{2}$/.test(topicSchedule.startTime)
+  ) {
+    const targetDayStr = addDaysToBangkokDate(todayStr, interval);
+    nextReviewIso = `${targetDayStr}T${topicSchedule.startTime}:00.000+07:00`;
   } else {
     nextDate.setDate(nextDate.getDate() + interval);
+    nextReviewIso = nextDate.toISOString();
   }
 
   return {
@@ -150,7 +160,7 @@ export function calculateNextReview(
     easeFactor,
     interval,
     repetitions,
-    nextReviewAt: nextDate.toISOString(),
+    nextReviewAt: nextReviewIso,
     lastReviewedAt: now.toISOString(),
     totalReviews: card.totalReviews + 1,
     correctCount: quality >= 3 ? card.correctCount + 1 : card.correctCount,
@@ -257,7 +267,9 @@ export function buildTopicSrsSuggestion(
   topicCards: VocabCard[],
   globalDailyNewLimit = 10,
   targetMasteryDate?: string,
-  todayStr = getBangkokDateString()
+  todayStr = getBangkokDateString(),
+  startDate?: string,
+  startTime?: string
 ): TopicSrsSuggestion {
   const total = topicCards.length;
   const newCount = topicCards.filter((c) => getCardStage(c) === 'new').length;
@@ -279,8 +291,16 @@ export function buildTopicSrsSuggestion(
   let studyDays = [...DEFAULT_STUDY_DAYS];
   let headline = 'Nhịp độ chuẩn SM-2 (Cân bằng giữa ghi nhớ và thời gian ôn)';
 
-  if (targetMasteryDate && targetMasteryDate > todayStr) {
-    const daysLeft = Math.max(1, diffBangkokDays(todayStr, targetMasteryDate));
+  const effectiveAnchor = startDate && startDate > todayStr ? startDate : todayStr;
+
+  if (startDate && startDate > todayStr) {
+    reasons.push(
+      `Lịch bắt đầu từ ${startDate.split('-').reverse().join('/')}${startTime ? ` lúc ${startTime}` : ''}: thẻ mới sẽ được mở dần từ ngày này để tránh dồn tải.`
+    );
+  }
+
+  if (targetMasteryDate && targetMasteryDate > effectiveAnchor) {
+    const daysLeft = Math.max(1, diffBangkokDays(effectiveAnchor, targetMasteryDate));
     const bufferDays = daysLeft >= 10 ? 3 : 1;
     const activeWindow = Math.max(1, daysLeft - bufferDays);
     priority = daysLeft <= 21 ? 'exam' : 'intensive';
@@ -363,6 +383,8 @@ export function buildTopicSrsSuggestion(
       intervalMultiplier,
       maxIntervalDays,
       studyDays,
+      startDate: startDate || undefined,
+      startTime: startTime || undefined,
       targetMasteryDate: targetMasteryDate || undefined,
     },
     headline,
@@ -395,43 +417,49 @@ export function rescheduleTopicCards(
   const studyDays = schedule.studyDays.length > 0 ? schedule.studyDays : DEFAULT_STUDY_DAYS;
   const maxNewPerDay = Math.max(1, schedule.dailyNewLimit || 10);
   const maxReviewPerDay = Math.max(5, schedule.dailyReviewLimit || 25);
+  const timeOfDay =
+    schedule.startTime && /^\d{2}:\d{2}$/.test(schedule.startTime) ? schedule.startTime : '08:00';
+  const newAnchorDate =
+    schedule.startDate && schedule.startDate > todayStr ? schedule.startDate : todayStr;
+  const reviewAnchorDate = mode === 'all-pending' ? newAnchorDate : todayStr;
 
-  const getNextStudyDates = (countDays = 90): string[] => {
+  const getNextStudyDates = (anchorStr: string, countDays = 120): string[] => {
     const allowed = new Set(studyDays);
     const out: string[] = [];
     for (let offset = 0; offset < 365 && out.length < countDays; offset += 1) {
-      const d = addDaysToBangkokDate(todayStr, offset);
+      const d = addDaysToBangkokDate(anchorStr, offset);
       if (allowed.has(getBangkokWeekdayIndex(d))) {
         out.push(d);
       }
     }
-    return out.length > 0 ? out : [todayStr];
+    return out.length > 0 ? out : [anchorStr];
   };
 
-  const studySlots = getNextStudyDates(120);
+  const newStudySlots = getNextStudyDates(newAnchorDate, 120);
+  const reviewStudySlots = getNextStudyDates(reviewAnchorDate, 120);
   const newPerDateCount = new Map<string, number>();
   const reviewPerDateCount = new Map<string, number>();
 
   const nextNewSlot = (): string => {
-    for (const d of studySlots) {
+    for (const d of newStudySlots) {
       const used = newPerDateCount.get(d) ?? 0;
       if (used < maxNewPerDay) {
         newPerDateCount.set(d, used + 1);
         return d;
       }
     }
-    return studySlots[studySlots.length - 1];
+    return newStudySlots[newStudySlots.length - 1];
   };
 
   const nextReviewSlot = (): string => {
-    for (const d of studySlots) {
+    for (const d of reviewStudySlots) {
       const used = reviewPerDateCount.get(d) ?? 0;
       if (used < maxReviewPerDay) {
         reviewPerDateCount.set(d, used + 1);
         return d;
       }
     }
-    return studySlots[studySlots.length - 1];
+    return reviewStudySlots[reviewStudySlots.length - 1];
   };
 
   return cards.map((card) => {
@@ -445,7 +473,7 @@ export function rescheduleTopicCards(
       const targetDate = nextNewSlot();
       return {
         ...card,
-        nextReviewAt: `${targetDate}T08:00:00.000+07:00`,
+        nextReviewAt: `${targetDate}T${timeOfDay}:00.000+07:00`,
       };
     }
 
@@ -453,19 +481,20 @@ export function rescheduleTopicCards(
       const targetDate = nextReviewSlot();
       return {
         ...card,
-        nextReviewAt: `${targetDate}T08:00:00.000+07:00`,
+        nextReviewAt: `${targetDate}T${timeOfDay}:00.000+07:00`,
       };
     }
 
-    // For future cards when mode === 'all-pending', snap to allowed study days
+    // For future cards when mode === 'all-pending', snap to allowed study days (>= newAnchorDate)
     if (mode === 'all-pending') {
       const dueDate = getCardDueDateBangkok(card);
-      if (dueDate > todayStr) {
-        const snapped = snapDateToStudyDays(dueDate, studyDays);
-        if (snapped !== dueDate) {
+      const baseDate = dueDate < newAnchorDate ? newAnchorDate : dueDate;
+      if (baseDate > todayStr) {
+        const snapped = snapDateToStudyDays(baseDate, studyDays);
+        if (snapped !== dueDate || schedule.startTime) {
           return {
             ...card,
-            nextReviewAt: `${snapped}T08:00:00.000+07:00`,
+            nextReviewAt: `${snapped}T${timeOfDay}:00.000+07:00`,
           };
         }
       }

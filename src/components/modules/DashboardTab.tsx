@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Brain,
+  CalendarClock,
   Clock,
   Flame,
   Headphones,
@@ -49,6 +50,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setSelectedCourseId,
     setActiveTab,
     startTodaySession,
+    openReviewSchedule,
     openPracticeSkill,
   } = useApp();
 
@@ -188,13 +190,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   </div>
                 </div>
 
-                <div className="toolbar-group">
+                <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
                   <button
                     className="btn btn-light-solid today-cta-desktop"
                     onClick={startTodaySession}
                     disabled={todayQueue.allSessionCards.length === 0}
                   >
                     <Play size={17} /> Bắt đầu phiên hôm nay ({todayQueue.allSessionCards.length} thẻ)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openReviewSchedule({ tab: 'overall' })}
+                  >
+                    <CalendarClock size={15} /> Sắp xếp lịch
                   </button>
                   {expandButton}
                 </div>
@@ -302,7 +311,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <span className="pill pill-soft">Nghe: {pillars.vocab.groupCounts.listening}</span>
                   </div>
 
-                  <div className="toolbar-row" style={{ marginTop: 'auto' }}>
+                  <div className="toolbar-row" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
@@ -310,13 +319,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     >
                       Ôn thẻ ngay <ArrowRight size={13} />
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setActiveTab('library')}
-                    >
-                      <BookOpen size={13} /> Thư viện
-                    </button>
+                    <div className="toolbar-group">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => openReviewSchedule({ tab: 'topics-srs' })}
+                      >
+                        <CalendarClock size={13} /> Xếp lịch SRS
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setActiveTab('library')}
+                      >
+                        <BookOpen size={13} /> Thư viện
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -364,13 +382,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     bài
                   </div>
 
-                  <div className="toolbar-row" style={{ marginTop: 'auto' }}>
+                  <div className="toolbar-row" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
                       onClick={() => setActiveTab('practice')}
                     >
                       Mở Luyện tư duy <ArrowRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => openReviewSchedule({ tab: 'overall', pillar: 'thinking' })}
+                    >
+                      <CalendarClock size={13} /> Sắp xếp lịch
                     </button>
                   </div>
                 </div>
@@ -416,13 +441,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <strong>{pillars.listening.shadowedLines}</strong> câu Shadowing
                   </div>
 
-                  <div className="toolbar-row" style={{ marginTop: 'auto' }}>
+                  <div className="toolbar-row" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
                       onClick={() => setActiveTab('listening')}
                     >
                       Mở Luyện nghe <ArrowRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => openReviewSchedule({ tab: 'overall', pillar: 'listening' })}
+                    >
+                      <CalendarClock size={13} /> Sắp xếp lịch
                     </button>
                   </div>
                 </div>

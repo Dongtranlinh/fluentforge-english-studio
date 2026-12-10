@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  CalendarClock,
   CheckCircle2,
   Cloud,
   Copy,
@@ -38,6 +39,7 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
     exportBackup,
     importBackup,
     resetToSampleData,
+    openReviewSchedule,
   } = useApp();
 
   const [statusMessage, setStatusMessage] = useState('');
@@ -173,7 +175,16 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
             <div>
               <strong className="small-text muted-text">Thiết lập hệ thống &amp; đồng bộ</strong>
             </div>
-            {expandButton}
+            <div className="toolbar-group">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => openReviewSchedule({ tab: 'overall' })}
+              >
+                <CalendarClock size={14} /> Sắp xếp lịch học
+              </button>
+              {expandButton}
+            </div>
           </div>
           {statusMessage && (
         <div className="feedback-box is-success">

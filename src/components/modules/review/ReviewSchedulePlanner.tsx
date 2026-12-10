@@ -730,7 +730,7 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                       return (
                         <div
                           key={task.id}
-                          className={`planner-task-item ${done ? 'is-task-done' : ''}`}
+                          className={`planner-task-item is-pillar-${task.pillar} ${done ? 'is-task-done' : ''}`}
                         >
                           <div className="planner-task-head">
                             <div className="toolbar-group" style={{ flexWrap: 'wrap', flex: 1 }}>
@@ -808,8 +808,17 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                               <button
                                 type="button"
                                 className="icon-btn danger"
-                                title="Xóa task này"
-                                onClick={() => deleteStudyTask(task.id)}
+                                title="Xóa task này (đồng bộ gỡ khỏi lịch ngày này)"
+                                onClick={() => {
+                                  deleteStudyTask(task.id, selectedDate);
+                                  if (task.pillar === 'flashcard' && task.targetId) {
+                                    setInlineDrafts((prev) => {
+                                      const next = { ...prev };
+                                      delete next[task.targetId!];
+                                      return next;
+                                    });
+                                  }
+                                }}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -843,7 +852,11 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                   </div>
                 ) : (
                   <div className="planner-day-list">
-                    {selectedDayPlan.activeTopics.map((item) => (
+                    {selectedDayPlan.activeTopics.map((item) => {
+                      const hasDedicatedTask = selectedDayPlan.dayTasks.some(
+                        (t) => t.pillar === 'flashcard' && t.targetId === item.topic.id
+                      );
+                      return (
                       <div key={item.topic.id} className="planner-topic-row">
                         <div className="planner-topic-main">
                           <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
@@ -864,6 +877,11 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                                   },
                                   'none'
                                 );
+                                setInlineDrafts((prev) => {
+                                  const next = { ...prev };
+                                  delete next[item.topic.id];
+                                  return next;
+                                });
                               }}
                             />
                             <span
@@ -874,6 +892,9 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                             <span className="pill pill-soft">
                               {item.totalPlannedCards} thẻ (~{item.estimatedMinutes}p)
                             </span>
+                            {hasDedicatedTask && (
+                              <span className="pill pill-teal">Đã có task riêng</span>
+                            )}
                           </div>
 
                           <div
@@ -974,7 +995,8 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -1809,7 +1831,14 @@ export const ReviewSchedulePlanner: React.FC<ReviewSchedulePlannerProps> = ({
       {modalTopic && (
         <TopicSrsScheduleModal
           topic={modalTopic}
-          onClose={() => setModalTopic(null)}
+          onClose={() => {
+            setInlineDrafts((prev) => {
+              const next = { ...prev };
+              delete next[modalTopic.id];
+              return next;
+            });
+            setModalTopic(null);
+          }}
         />
       )}
     </div>

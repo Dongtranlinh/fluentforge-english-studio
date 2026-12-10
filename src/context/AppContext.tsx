@@ -36,6 +36,7 @@ import {
 import { calculateNextReview, rescheduleTopicCards } from '../lib/srs';
 import {
   buildAutoOptimizedState,
+  buildDaySchedule,
   buildGlobalSrsUpdateState,
   computeTopicDateAssignment,
   GlobalSrsBatchOptions,
@@ -189,7 +190,7 @@ interface AppContextValue {
     patch: Partial<Omit<StudyPlanTask, 'id' | 'createdAt'>>
   ) => void;
   toggleStudyTaskDone: (taskId: string, dateStr: string) => void;
-  deleteStudyTask: (taskId: string) => void;
+  deleteStudyTask: (taskId: string, dateStr?: string) => void;
   generateBalancedDailyTasks: (dateStr: string, courseId?: string) => StudyPlanTask[];
   launchStudyTask: (task: StudyPlanTask) => void;
   deleteTopic: (topicId: string) => void;
@@ -990,6 +991,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           rescheduleMode === 'none'
             ? prev.cards
             : rescheduleTopicCards(prev.cards, topicId, updatedSchedule, rescheduleMode),
+        studyTasks: (prev.studyTasks ?? []).map((task) => {
+          if (task.pillar !== 'flashcard' || task.targetId !== topicId) return task;
+          const nextStartTime = updatedSchedule.enabled
+            ? updatedSchedule.startTime ?? task.startTime
+            : task.startTime;
+          const shouldShiftDate =
+            updatedSchedule.enabled &&
+            updatedSchedule.startDate &&
+            !task.repeatDays?.length &&
+            task.date < updatedSchedule.startDate &&
+            !task.completedDates.includes(task.date);
+          return {
+            ...task,
+            date: shouldShiftDate && updatedSchedule.startDate ? updatedSchedule.startDate : task.date,
+            startTime: nextStartTime,
+            updatedAt: now,
+          };
+        }),
         updatedAt: now,
       }));
     },
@@ -1003,6 +1022,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       options?: { sourceDate?: string; mode?: 'add-or-pull' | 'move' | 'remove' }
     ) => {
       const now = new Date().toISOString();
+      const mode = options?.mode ?? 'add-or-pull';
+      const sourceDate = options?.sourceDate;
       setState((prev) => {
         const targetTopic = prev.topics.find((t) => t.id === topicId);
         if (!targetTopic) return prev;
@@ -1011,17 +1032,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           targetTopic,
           {
             targetDate,
-            sourceDate: options?.sourceDate,
-            mode: options?.mode ?? 'add-or-pull',
+            sourceDate,
+            mode,
           },
           prev.settings.dailyNewLimit
         );
+
+        let nextTasks = prev.studyTasks ?? [];
+        if (mode === 'remove') {
+          nextTasks = nextTasks.filter(
+            (task) =>
+              !(
+                task.pillar === 'flashcard' &&
+                task.targetId === topicId &&
+                !task.repeatDays?.length &&
+                task.date === targetDate
+              )
+          );
+        } else if (mode === 'move' && sourceDate && sourceDate !== targetDate) {
+          nextTasks = nextTasks.map((task) =>
+            task.pillar === 'flashcard' &&
+            task.targetId === topicId &&
+            !task.repeatDays?.length &&
+            task.date === sourceDate
+              ? { ...task, date: targetDate, updatedAt: now }
+              : task
+          );
+        }
+
         return {
           ...prev,
           topics: prev.topics.map((t) =>
             t.id === topicId ? { ...t, srsSchedule: nextSchedule } : t
           ),
           cards: nextCards,
+          studyTasks: nextTasks,
           updatedAt: now,
         };
       });
@@ -1049,6 +1094,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         topics: prev.topics.map((t) => nextMap.get(t.id) ?? t),
         cards: nextCards,
+        studyTasks: (prev.studyTasks ?? []).map((task) => {
+          if (task.pillar !== 'flashcard' || !task.targetId) return task;
+          const updatedTopic = nextMap.get(task.targetId);
+          const sched = updatedTopic?.srsSchedule;
+          if (!sched?.enabled) return task;
+          const shiftDate =
+            sched.startDate &&
+            !task.repeatDays?.length &&
+            task.date < sched.startDate &&
+            !task.completedDates.includes(task.date);
+          return {
+            ...task,
+            date: shiftDate && sched.startDate ? sched.startDate : task.date,
+            startTime: sched.startTime ?? task.startTime,
+            updatedAt: now,
+          };
+        }),
         updatedAt: now,
       };
     });
@@ -1076,6 +1138,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           topics: prev.topics.map((t) => nextMap.get(t.id) ?? t),
           cards: nextCards,
+          studyTasks: (prev.studyTasks ?? []).map((task) => {
+            if (task.pillar !== 'flashcard' || !task.targetId) return task;
+            const updatedTopic = nextMap.get(task.targetId);
+            const sched = updatedTopic?.srsSchedule;
+            if (!sched?.enabled) return task;
+            const shiftDate =
+              sched.startDate &&
+              !task.repeatDays?.length &&
+              task.date < sched.startDate &&
+              !task.completedDates.includes(task.date);
+            return {
+              ...task,
+              date: shiftDate && sched.startDate ? sched.startDate : task.date,
+              startTime: sched.startTime ?? task.startTime,
+              updatedAt: now,
+            };
+          }),
           updatedAt: now,
         };
       });
@@ -1112,11 +1191,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createdAt: now,
         updatedAt: now,
       };
-      setState((prev) => ({
-        ...prev,
-        studyTasks: [...(prev.studyTasks ?? []), newTask],
-        updatedAt: now,
-      }));
+      setState((prev) => {
+        let nextTopics = prev.topics;
+        let nextCards = prev.cards;
+
+        // Sync dedicated flashcard task targeting a specific topic with its SRS schedule
+        if (newTask.pillar === 'flashcard' && newTask.targetId) {
+          const targetTopic = prev.topics.find((t) => t.id === newTask.targetId);
+          if (targetTopic) {
+            const { nextSchedule, nextCards: updatedCards } = computeTopicDateAssignment(
+              prev.cards,
+              targetTopic,
+              { targetDate: newTask.date, mode: 'add-or-pull' },
+              prev.settings.dailyNewLimit
+            );
+            const mergedSchedule: TopicSrsSchedule = {
+              ...nextSchedule,
+              startTime: newTask.startTime ?? nextSchedule.startTime,
+              updatedAt: now,
+            };
+            nextTopics = prev.topics.map((t) =>
+              t.id === targetTopic.id ? { ...t, srsSchedule: mergedSchedule } : t
+            );
+            nextCards = updatedCards;
+          }
+        }
+
+        return {
+          ...prev,
+          topics: nextTopics,
+          cards: nextCards,
+          studyTasks: [...(prev.studyTasks ?? []), newTask],
+          updatedAt: now,
+        };
+      });
       return newTask;
     },
     []
@@ -1125,13 +1233,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateStudyTask = useCallback(
     (taskId: string, patch: Partial<Omit<StudyPlanTask, 'id' | 'createdAt'>>) => {
       const now = new Date().toISOString();
-      setState((prev) => ({
-        ...prev,
-        studyTasks: (prev.studyTasks ?? []).map((t) =>
-          t.id === taskId ? { ...t, ...patch, updatedAt: now } : t
-        ),
-        updatedAt: now,
-      }));
+      setState((prev) => {
+        const existing = (prev.studyTasks ?? []).find((t) => t.id === taskId);
+        if (!existing) return prev;
+        const updatedTask: StudyPlanTask = { ...existing, ...patch, updatedAt: now };
+
+        let nextTopics = prev.topics;
+        let nextCards = prev.cards;
+
+        if (existing.pillar === 'flashcard' && existing.targetId) {
+          const targetTopic = prev.topics.find((t) => t.id === existing.targetId);
+          if (targetTopic) {
+            const dateChanged = Boolean(patch.date && patch.date !== existing.date);
+            const timeChanged =
+              patch.startTime !== undefined && patch.startTime !== existing.startTime;
+
+            if (dateChanged && patch.date) {
+              const { nextSchedule, nextCards: movedCards } = computeTopicDateAssignment(
+                prev.cards,
+                targetTopic,
+                {
+                  targetDate: patch.date,
+                  sourceDate: existing.date,
+                  mode: 'move',
+                },
+                prev.settings.dailyNewLimit
+              );
+              nextTopics = prev.topics.map((t) =>
+                t.id === targetTopic.id
+                  ? {
+                      ...t,
+                      srsSchedule: {
+                        ...nextSchedule,
+                        startTime: timeChanged ? patch.startTime || undefined : nextSchedule.startTime,
+                        updatedAt: now,
+                      },
+                    }
+                  : t
+              );
+              nextCards = movedCards;
+            } else if (timeChanged) {
+              const curSched = targetTopic.srsSchedule ?? {
+                enabled: true,
+                priority: 'standard' as const,
+                dailyNewLimit: prev.settings.dailyNewLimit || 10,
+                dailyReviewLimit: 30,
+                intervalMultiplier: 1.0,
+                maxIntervalDays: 60,
+                studyDays: [0, 1, 2, 3, 4, 5, 6],
+              };
+              nextTopics = prev.topics.map((t) =>
+                t.id === targetTopic.id
+                  ? {
+                      ...t,
+                      srsSchedule: {
+                        ...curSched,
+                        enabled: true,
+                        startTime: patch.startTime || undefined,
+                        updatedAt: now,
+                      },
+                    }
+                  : t
+              );
+            }
+          }
+        }
+
+        return {
+          ...prev,
+          topics: nextTopics,
+          cards: nextCards,
+          studyTasks: (prev.studyTasks ?? []).map((t) => (t.id === taskId ? updatedTask : t)),
+          updatedAt: now,
+        };
+      });
     },
     []
   );
@@ -1158,13 +1333,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
-  const deleteStudyTask = useCallback((taskId: string) => {
+  const deleteStudyTask = useCallback((taskId: string, dateStr?: string) => {
     const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      studyTasks: (prev.studyTasks ?? []).filter((t) => t.id !== taskId),
-      updatedAt: now,
-    }));
+    setState((prev) => {
+      const removed = (prev.studyTasks ?? []).find((t) => t.id === taskId);
+      const remainingTasks = (prev.studyTasks ?? []).filter((t) => t.id !== taskId);
+
+      let nextTopics = prev.topics;
+      let nextCards = prev.cards;
+
+      // Sync deletion: if removing a topic-bound flashcard task on a date, also remove that topic from that date's SRS plan
+      if (removed && removed.pillar === 'flashcard' && removed.targetId) {
+        const targetTopic = prev.topics.find((t) => t.id === removed.targetId);
+        const affectedDate = dateStr || removed.date;
+        if (targetTopic && affectedDate) {
+          const stillHasOtherTask = remainingTasks.some(
+            (t) =>
+              t.pillar === 'flashcard' &&
+              t.targetId === targetTopic.id &&
+              (t.date === affectedDate || Boolean(t.repeatDays?.length))
+          );
+          if (!stillHasOtherTask) {
+            const { nextSchedule, nextCards: updatedCards } = computeTopicDateAssignment(
+              prev.cards,
+              targetTopic,
+              { targetDate: affectedDate, mode: 'remove' },
+              prev.settings.dailyNewLimit
+            );
+            nextTopics = prev.topics.map((t) =>
+              t.id === targetTopic.id ? { ...t, srsSchedule: nextSchedule } : t
+            );
+            nextCards = updatedCards;
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        topics: nextTopics,
+        cards: nextCards,
+        studyTasks: remainingTasks,
+        updatedAt: now,
+      };
+    });
   }, []);
 
   const generateBalancedDailyTasks = useCallback(
@@ -1174,9 +1385,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const existingOnDate = (prev.studyTasks ?? []).filter((t) => t.date === dateStr);
         const existingPillars = new Set(existingOnDate.map((t) => `${t.pillar}:${t.subMode ?? ''}`));
+        const dayPlan = buildDaySchedule(prev, courseId, dateStr);
         const scopedTopics =
           courseId === 'all' ? prev.topics : prev.topics.filter((t) => t.courseId === courseId);
-        const primaryTopic = scopedTopics[0];
+        const primaryTopic = dayPlan.activeTopics[0]?.topic ?? scopedTopics[0];
+        const secondaryTopic = dayPlan.activeTopics[1]?.topic ?? primaryTopic;
         const activeSession =
           prev.thinkingSessions.find((s) => s.status !== 'completed' && s.status !== 'archived') ??
           prev.thinkingSessions[0];
@@ -1194,9 +1407,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : 'Ôn thẻ Phiên hôm nay (SM-2)',
             pillar: 'flashcard',
             date: dateStr,
-            startTime: '07:30',
+            startTime: primaryTopic?.srsSchedule?.startTime || '07:30',
             durationMin: 15,
-            targetId: 'today',
+            targetId: primaryTopic?.id ?? 'today',
             subMode: 'flashcard',
             completedDates: [],
             createdAt: now,
@@ -1207,14 +1420,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!existingPillars.has('flashcard:speaking')) {
           created.push({
             id: makeId('task'),
-            title: primaryTopic
-              ? `Luyện phản xạ Speaking & Kết hợp (${primaryTopic.title})`
+            title: secondaryTopic
+              ? `Luyện phản xạ Speaking (${secondaryTopic.title})`
               : 'Luyện phản xạ Speaking theo bộ thẻ',
             pillar: 'flashcard',
             date: dateStr,
             startTime: '12:30',
             durationMin: 12,
-            targetId: primaryTopic?.id ?? 'today',
+            targetId: secondaryTopic?.id ?? 'today',
             subMode: 'speaking',
             completedDates: [],
             createdAt: now,

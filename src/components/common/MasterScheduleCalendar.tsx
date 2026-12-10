@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -100,6 +100,16 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
   const [viewMonth0, setViewMonth0] = useState(todayMonth - 1);
   const [addingTopicForDate, setAddingTopicForDate] = useState<string>('');
   const [scheduleTopic, setScheduleTopic] = useState<Topic | null>(null);
+
+  useEffect(() => {
+    if (!controlledDate) return;
+    setWeekStart(getStartOfBangkokWeekDateString(controlledDate));
+    const [y, m] = controlledDate.split('-').map(Number);
+    if (Number.isFinite(y) && Number.isFinite(m)) {
+      setViewYear(y);
+      setViewMonth0(m - 1);
+    }
+  }, [controlledDate]);
 
   const daySchedule = useMemo(
     () => buildDaySchedule(state, selectedCourseId, selectedDate, todayStr),
@@ -224,7 +234,7 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
               type="button"
               className="icon-btn danger"
               title="Xóa nhiệm vụ"
-              onClick={() => deleteStudyTask(task.id)}
+              onClick={() => deleteStudyTask(task.id, dateStr)}
             >
               <Trash2 size={14} />
             </button>
@@ -558,7 +568,7 @@ export const MasterScheduleCalendar: React.FC<MasterScheduleCalendarProps> = ({
                             <button
                               type="button"
                               className="week-mini-btn danger"
-                              onClick={() => deleteStudyTask(task.id)}
+                              onClick={() => deleteStudyTask(task.id, day.dateStr)}
                             >
                               ×
                             </button>

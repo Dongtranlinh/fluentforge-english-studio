@@ -1,82 +1,50 @@
-# HANDOFF — Eng Stu (Personal English Studio)
+# HANDOFF — Personal Studio (Tiếng Anh & Thẩm Định Giá)
 
 ## 1. Mục tiêu dự án
-Web học tiếng Anh cá nhân (React + Vite + TypeScript) áp dụng Spaced Repetition (SM-2) và Deliberate Practice, hỗ trợ đa khóa học (Course), Luyện tư duy, Luyện dịch, Luyện nghe video/podcast, đồng bộ Supabase Cloud, sao lưu JSON và deploy GitHub Pages.
+Hệ thống học tập và lưu trữ cá nhân đa phân hệ (**Personal Learning & Knowledge Studio**) xây trên React 18 + Vite + TypeScript, tách thành **4 tầng mô-đun** (`Studio Core Platform` → `Shared Knowledge Engine` → `Domain Registry` → `Lazy-loaded Domain Workspaces`):
+- **Phân hệ 1 — Tiếng Anh (`english`)**: Spaced Repetition (SM-2), Luyện tư duy, Luyện dịch, Luyện nghe video/podcast, Sắp xếp lịch học 3 Tab.
+- **Phân hệ 2 — Thẩm định giá (`valuation`)**: Luật Giá & Chuẩn mực, Nền tảng & Toán tài chính ($PV, FV, PMT, IO, VO, R_e...$), Thẩm định tài sản theo khung Template 3 tab con (`Lý thuyết · Bài tập · Model`), Ngăn tra cứu nhanh (`Quick Drawer` theo `ref_ids`), Sổ tay lỗi sai tự động/thủ công và Phòng thi thử (`Mock Exam`).
+- **Mở rộng tương lai**: Kiến trúc `DomainRegistry` + hệ 7 bảng `kb_*` có cột `domain_id` cho phép thêm Môn thứ 3, thứ 4 mà không cần sửa lại khung lõi hay tạo lại bảng SQL.
 
-## 2. Việc đã xong
-- Môi trường Windows: Node.js & npm tại ổ D; đã pass `npm run build` (`tsc -b && vite build`, `dist/assets/index-BLXxjUwN.js` ~1,400.93 kB, CSS ~68.12 kB).
-- Tên web & thương hiệu: đã cập nhật tiêu đề/nhãn hiển thị thành **Eng Stu** (`index.html`, `src/App.tsx`), bổ sung SVG favicon + `theme-color` trong `index.html`, giữ nguyên các `localStorage` key cũ để tương thích dữ liệu.
-- **Kết nối & Đồng bộ (Laptop ở nhà + Điện thoại 4G — 1 link Git dùng chung)**:
-  - Cấu hình sẵn Supabase mặc định (`https://vencxcylcpddgylgtnta.supabase.co` + publishable key trong `src/lib/supabase.ts` và `.env` cục bộ) để dùng đúng 1 link GitHub Pages `https://dongtranlinh.github.io/fluentforge-english-studio/` trên mọi thiết bị.
-  - Đã đẩy commit `be5c4fb` lên `main`: sửa đồng bộ 2 chiều (`isUntouchedSeedState()` tránh dữ liệu mẫu ghi đè Cloud, kiểm tra `updated_at` mỗi 10s + `focus`/`visibilitychange`/`online`, tách lỗi bảng phụ để không chặn `user_workspaces`, hiển thị nút `Chưa đồng bộ Cloud` / `Cloud HH:mm` ngay trên Dashboard & Topbar).
-  - Đã hoàn thiện sửa lỗi link truy cập đa thiết bị & đồng bộ Cloud (deploy lên `main` cho GitHub Pages):
-    - `src/lib/supabase.ts`: chuẩn hóa `CANONICAL_WEB_URL` + `getPublicAppUrl()` (luôn trả về `https://dongtranlinh.github.io/fluentforge-english-studio/` khi chia sẻ từ `localhost`/LAN để tránh dính link `localhost` trên điện thoại); tự bỏ ngoặc kép/khoảng trắng, bỏ qua placeholder (`your-project-id`) và fallback về cấu hình mặc định nếu URL tùy chỉnh không hợp lệ; bổ sung `testSupabaseConnection()` & `diagnoseSupabaseConnectivity()`.
-    - `src/lib/localSync.ts`: chặn cả `fetchLanWorkspace()` và `pushLanWorkspace()` trên các host tĩnh (`*.github.io`, `*.netlify.app`, `*.vercel.app`, `*.pages.dev`, ...) để không gọi `./api/workspace` gây lỗi 404.
-    - `src/lib/storage.ts`: mở rộng `isUntouchedSeedState()` kiểm tra thêm `listeningVideos`, `bilingualArticles`, `translationParagraphs`, `translationSentences`, `customClozeItems`.
-    - `src/context/AppContext.tsx`: thêm `hasPendingLocalPushRef` để tự đẩy bù các thay đổi cục bộ nếu trước đó mất mạng/4G chập chờn; flush auto-push ngay khi tab bị ẩn hoặc thoát trang trên mobile (`visibilitychange` + `pagehide`); kéo Cloud sạch khi không có sửa cục bộ (tránh lệch đồng hồ giữa 2 máy); retry 1 lần khi đăng nhập gặp lỗi mạng tạm thời; gắn `emailRedirectTo: getPublicAppUrl()` khi đăng ký.
-    - `src/components/auth/AuthModal.tsx`, `src/components/settings/SettingsBackupTab.tsx`, `src/components/auth/PersonalProfileModal.tsx`: hiển thị cảnh báo & nút mở/copy đúng 1 link Git chuẩn nếu đang mở từ `localhost`/LAN; nút **Copy link dùng chung (Laptop ↔ ĐT)** luôn tạo link công khai; nút **Kiểm tra kết nối Cloud** chẩn đoán lỗi kết nối thực tế và **Khôi phục cấu hình mặc định** khi có override cũ.
-- **Tối ưu giao diện điện thoại (`390×844`)**:
-  - Đã kiểm thử thực tế toàn bộ 6 mục & các modal trên viewport `390×844` (`0` tràn ngang toàn trang).
-  - Rút gọn nhãn thanh điều hướng dưới (`Tổng quan · Ôn thẻ · Tư duy · Nghe · Thư viện · Cài đặt`), đưa toàn bộ `@media` về cuối `src/styles/app.css` để sửa lỗi **3 phần học** bị dính 3 cột trên mobile, sửa `.dashboard-topbar`, cho phép `.segmented` tự xuống dòng, ẩn badge phím tắt desktop trên mobile, giữ nút đóng modal `×` ở góc trên bên phải, tự cuộn lên đầu trang khi đổi tab, và mặc định mở **Thẻ (`grid`)** trong Thư viện trên mobile.
-- Điều hướng & Layout (`src/App.tsx`, `src/styles/theme.css`, `src/styles/app.css`):
-  - 6 mục điều hướng chính: **Tổng quan · Ôn thẻ · Luyện tư duy · Luyện nghe · Thư viện · Cài đặt** (đã tách **Luyện nghe** thành nhánh riêng và đổi **Luyện tập** thành **Luyện tư duy**).
-  - Bổ sung skill `frontend-design` (`.agents/skills/frontend-design/`, `skills-lock.json`) và tinh chỉnh typography, design tokens, hiệu ứng chuyển mượt giữa các tab/panel.
-  - **Ẩn/hiện thanh điều hướng bên trái** tùy người dùng (nút thu gọn trên sidebar, nút mở lại trên topbar/Tổng quan, phím tắt `Alt+B` hoặc `Ctrl+\`, lưu vào `localStorage` `fluentforge_sidebar_hidden`).
-  - **Mở to để tập trung (`FocusExpandBox`)** cho mọi tab và khối chức năng (`src/components/common/FocusExpandBox.tsx`): mở toàn màn hình riêng phần đang làm việc, nhấn `Esc` hoặc **Thu gọn** mà vẫn giữ nguyên state/video/dữ liệu đang nhập.
-- **Tổng quan (`DashboardTab.tsx`, `src/lib/analytics.ts`)**:
-  - Giữ 5 vùng theo dữ liệu thật & múi giờ `Asia/Bangkok`: Hôm nay, 4 chỉ số, Lịch học tháng (`MonthlyCalendarCard`), Luyện tập có chủ đích, Bảng trạng thái chủ đề (`TopicsStatusTable`).
-  - Bổ sung vùng **Tổng kết theo dõi 3 phần (Từ vựng · Tư duy · Nghe)** qua `computeThreePillarSummary()` để theo dõi tách biệt tiến độ từng kỹ năng kèm nút mở thẳng từng phần.
-- **Ôn thẻ & Hệ thống Sắp xếp Lịch học 3 Tab (`TopicsFlashcardTab.tsx`, `ReviewSchedulePlanner.tsx`, `TopicSrsScheduleModal.tsx`, `MasterScheduleCalendar.tsx`, `src/lib/srs.ts`, `src/lib/srsPlanner.ts`, `src/lib/analytics.ts`)**:
-  - Đầy đủ chế độ tập trung (Flashcard SM-2, Kết hợp, Speaking, Hội thoại IELTS/AI, Dịch câu, Đọc hiểu Cloze/MCQ, Test/Game, Nghe chép, Sắp xếp & Lịch học) và hỗ trợ `FocusExpandBox`.
-  - **Thiết kế lại giao diện Sắp xếp & Lịch học 3 tab trực quan**:
-    1. **Tab `Tổng sắp xếp`**: thanh lịch tuần 7 ngày + lộ trình tổng hợp trong ngày sắp theo khung giờ (`HH:mm`), cho phép tạo & quản lý **Task Ôn thẻ riêng** (chọn chủ đề + chế độ Flashcard/Speaking/Hội thoại/Dịch câu/Đọc hiểu/Test/Nghe chép), **Task Luyện tư duy**, **Task Luyện dịch**, **Task Luyện nghe** (chọn video + Dictation/Shadowing/Quiz/Subtitles), kèm nút **Gợi ý lịch cân bằng 3 kỹ năng** và nút **Vào học** mở thẳng đúng bài/chế độ (`launchStudyTask` + `practiceDeepLink`).
-    2. **Tab `Lịch SRS từng Topic & Toàn bộ`**: bổ sung **Thời gian bắt đầu (`startDate` + `startTime`)** cho từng topic vẫn tuân thủ chặt chẽ thuật toán SM-2 (thẻ mới rải dần từ ngày bắt đầu, thẻ đã học giữ nguyên chu kỳ nhớ); hỗ trợ chỉnh nhanh trực tiếp trên từng dòng topic hoặc mở modal chi tiết, kèm khối **Chỉnh SRS & Phân bổ gối đầu tối ưu cho Toàn bộ Topic** (`applyGlobalSrsSchedule`).
-    3. **Tab `Lịch Ngày / Tuần / Tháng`**: hiển thị đồng thời cả chủ đề SRS (có khung giờ) và các task đa kỹ năng trên lịch Ngày / Tuần / Tháng kèm gợi ý điều phối SM-2.
-  - **Nút `Sắp xếp lịch` xuyên suốt toàn bộ chức năng**: bổ sung trên thanh Topbar chung (`src/App.tsx`), Tổng quan (Hero Hôm nay, 3 phần học, Bảng chủ đề, Lịch tháng), Ôn thẻ (cả Hub lẫn trong cả 8 chế độ tập trung), Luyện tư duy, Luyện dịch, Luyện nghe (cả Hub lẫn màn hình đang nghe video), Thư viện và Cài đặt (`openReviewSchedule` tự mở đúng tab/kỹ năng tương ứng).
-  - **Đồng bộ & Tương thích dữ liệu**: chuẩn hóa `studyTasks` và `srsSchedule.startDate`/`startTime` trong `src/types/index.ts`, `src/lib/storage.ts` (`normalizeAppState`, `isUntouchedSeedState`, mirror Supabase) và `supabase/schema.sql` (`public.study_tasks`); đồng bộ 2 chiều chặt giữa Task Ôn thẻ trong `Tổng sắp xếp` và lịch SRS của topic (thêm/xóa/dời ngày/đổi giờ ở phần tổng tự cập nhật sang Phần SRS, Lịch Ngày/Tuần/Tháng, Dashboard & Phiên hôm nay, và ngược lại).
-  - **Bảng màu Pastel dễ nhìn (`src/styles/theme.css`, `src/styles/app.css`)**: chuyển toàn bộ sidebar, Hero Hôm nay, 3 phần học, các nút bấm (`.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-light-solid`), thanh điều hướng mobile và từng loại task/kỹ năng sang tone màu pastel dịu mắt, tương phản rõ (hỗ trợ cả Sáng & Tối).
-- **Luyện tư duy & Luyện dịch (`PracticeHubTab.tsx`, `ThinkingStudioTab.tsx`, `TranslationStudioTab.tsx`, `src/lib/textContext.ts`)**:
-  - Danh sách bài Luyện tư duy kèm trạng thái (`Chưa xong / Đang luyện`, `Đã hoàn thành`, `Chờ lưu trữ`) và bộ lọc.
-  - Bước 2 note từ nhanh kèm nút tắt và tự gắn câu/đoạn chứa từ làm `example`, gom vào danh sách note chờ lưu hàng loạt vào từng Topic; có liên kết `openLibraryEditor` tới thẳng trình sửa thẻ/topic.
-- **Luyện nghe (`ListeningStudioTab.tsx`, `src/data/listeningData.ts`, `src/lib/transcriptParser.ts`, `src/lib/gemini.ts`)**:
-  - Hub Video luyện tập: Gợi ý bắt đầu, Chọn chức năng (`Dictation`, `Shadowing`, `Quiz`, `Subtitles`), Khám phá, Dán link YouTube/file `.srt`/`.vtt`/text (có AI tự dịch & trích từ vựng đề xuất), Kho nguồn miễn phí trên Internet (`INTERNET_LISTENING_SOURCES`).
-  - Mục **Các bài nghe của tôi & Trạng thái** theo dõi từng bài (`Đang nghe`, `Hoàn thành`, `Chờ lưu trữ`, `Tự thêm`), tiến độ Dictation/Shadowing, điểm Quiz, đổi trạng thái ngay trên Hub và thanh topbar workspace.
-  - **Dictation tối ưu**: gõ trực tiếp trên từng gạch ngang của từ (`Space`/paste tự nhảy từ tiếp, `Backspace` lùi từ, `Enter` kiểm tra); nút **Hiện cả câu (`Alt+V`)** chỉ hiện câu đang nghe bên trái (không làm lộ các câu bên phải); đầy đủ nút tắt & phím tắt (`Alt+Space` Phát/Dừng, `Alt+J`/`Alt+L` -5s/+5s, `Alt+R`, `Alt+H`, `Alt+S`, `Alt+←/→`).
-  - **Đồng bộ video từng câu**: hỗ trợ cả YouTube IFrame & `<video>`, tự nội suy timestamp nếu thiếu, tự dừng/lặp cuối câu ở Dictation & Shadowing và tự chạy/cuộn theo câu ở Subtitles & Quiz.
-  - **Subtitles & Lưu từ vựng**: bỏ danh sách phụ đề trùng lặp ở cột trái (cột trái chỉ hiện 1 câu đang phát để bấm từ), cho phép click từ trên phụ đề để note kèm câu làm `example`, tạo nhanh Topic mới (`category: 'listening'`) và lưu hàng loạt qua `addCardsBulk`.
-  - **Quiz AI**: tự động tạo trắc nghiệm từ transcript bằng Gemini AI (thông báo rõ nếu chưa có API Key hoặc lỗi mạng).
-- **Thư viện (`LibraryTab.tsx`, `TopicStudyStatsModal.tsx`)**:
-  - Chia quản lý chủ đề thành **4 nhóm khớp logic toàn app**: **Nhóm riêng (Ôn thẻ)**, **Từ báo / Paper (Luyện chủ đích)**, **Từ hội thoại (Luyện dịch)** và **Từ luyện nghe (Listening)**.
-  - Bổ sung modal xem **Số lần học & ôn** chi tiết của từng chủ đề (`buildTopicStudyStatsMap`).
-  - Trình chỉnh sửa tập trung cho **1 chủ đề** (sửa cả thông tin chủ đề lẫn thêm/sửa/xóa thẻ ngay bên trong) và **1 thẻ riêng** qua `openLibraryEditor` ở mọi nơi có lưu từ vựng mới.
-- GitHub Pages deploy workflow tại `.github/workflows/deploy.yml` (repo `https://github.com/Dongtranlinh/fluentforge-english-studio`, nhánh `main`).
+## 2. Việc đã hoàn thành trong đợt tái cấu trúc Base này
+- **Tầng 1 — Studio Core Platform (`src/core/`)**:
+  - `PlatformContext.tsx`: Gom Auth Supabase, Theme Sáng/Tối, Tên hiển thị, Gemini API Key dùng chung toàn Studio (tự động kế thừa cấu hình cũ từ `fluentforge_english_studio_v1`), chuyển nhanh phân hệ bằng `StudioSwitcher` hoặc phím tắt `Alt+1` / `Alt+2`.
+  - `overlayStack.ts`: Chuẩn hóa thứ tự `z-index` (`FocusExpandBox` `1100` < `QuickRefDrawer` `1200` < `InlineCrudModal` `1300` < `GlobalSearchModal` `1400`) và ngăn xếp phím `Esc` (đóng lớp trên cùng trước, không làm thoát chế độ `Mở to` bên dưới).
+  - `WorkspaceErrorBoundary.tsx`: Cô lập lỗi hiển thị từng phân hệ kèm nút tải bản sao lưu JSON khẩn cấp.
+  - `masterBackup.ts` & `GlobalSettingsModal.tsx`: **Master Backup v2** xuất/nhập 1 file JSON tổng cho cả Tiếng Anh + Thẩm định giá (tương thích ngược file backup v1).
+  - Tối ưu gói tải ban đầu: Tách `React.lazy` theo phân hệ, tách `React.lazy` cho 5 tab lớn của Tiếng Anh, tách `import('xlsx')` động trong `src/lib/vocabImport.ts`, và cấu hình `manualChunks` trong `vite.config.ts`.
+- **Tầng 2 — Shared Knowledge & Media Engine (`src/engines/knowledge/`)**:
+  - `db.ts` + `syncEngine.ts`: Lưu trữ Offline-first trên **IndexedDB** (`pls_knowledge_v1`) kèm hàng đợi `sync_outbox`, đồng bộ 2 chiều theo mốc `updated_at` (Watermark Delta Sync), xóa mềm `deleted_at` và cờ `isSeed` (tránh dữ liệu mẫu ghi đè Cloud).
+  - `mediaService.ts`: Bắt sự kiện dán ảnh `Ctrl+V` / tải ảnh trong trình soạn thảo, tự nén sang `WebP` (`<= 1600px`), lưu Blob vào IndexedDB (`local-media://<id>`) khi học offline và tự động đẩy lên Supabase Storage (`valuation-media`) khi đồng bộ Cloud.
+  - `latexMathView.tsx` + `MarkdownLatexView.tsx` + `MarkdownLatexEditor.tsx`: Bộ xử lý Markdown, bảng số liệu GFM (`tabular-nums`, cuộn ngang an toàn trên mobile), công thức toán học LaTeX (`\frac`, `\sum`, `\sqrt`, mũ/chỉ số dưới, `cases`), bảo vệ ký hiệu tiền tệ `\$`, chip trích dẫn `[[ref_id]]` và khung soạn thảo Live Preview + chọn nhanh `ref_ids`.
+  - `QuickRefDrawer.tsx`: Ngăn trượt phải trên Desktop / Bottom Sheet (`76dvh`) trên Mobile, xem nhiều thẻ `ref_ids`, điều hướng liên kết chéo, thống kê **Backlinks** (*"Áp dụng trong X lý thuyết · Y bài tập"*) và nút `+ Tạo nhanh thẻ tra cứu` nếu mã chưa tồn tại.
+  - `searchIndex.ts` + `GlobalSearchModal.tsx`: Tìm kiếm toàn cục `Ctrl+K` hỗ trợ tiếng Việt có dấu & không dấu xuyên suốt Luật, Công thức, Lý thuyết và Bài tập.
+  - `importValidator.ts`: Kiểm tra trước (Dry-Run Preview) khi nạp JSON hàng loạt, tự ánh xạ các mã ngắn (`"bds-chi-phi"`, `"tsvh-thi-truong"`) về đúng chuyên đề & cách tiếp cận, kèm trợ lý AI bóc tách văn bản PDF thô sang JSON chuẩn.
+- **Tầng 3 — Phân hệ Thẩm định giá (`src/domains/valuation/`)**:
+  - Khung giao diện 4 vùng học thuật (`ValuationWorkspace.tsx` + `styles/valuation.css` cô lập hoàn toàn khỏi `app.css`), responsive từ Desktop xuống Mobile `390×844` (Bottom Nav 4 tab + Bottom Sheet Drawer).
+  - Cây danh mục chuẩn & dữ liệu mẫu sát thực tế Việt Nam (`taxonomySeed.ts`: Luật Giá 2023, TT 30, 31, 32, 36, 37, 42/2024/TT-BTC, Nguyên lý HBU/Thay thế, Công thức $PV, FV, PMT, IO, VO, R_e$ và bài tập mẫu).
+  - Đủ 4 Tab Cấp 2:
+    1. `1. Luật & Chuẩn mực` (`LawStandardsTab.tsx`)
+    2. `2. Nền tảng` (`FoundationTab.tsx`)
+    3. `3. Thẩm định tài sản` (`AssetValuationTab.tsx` — 1 khung Template dùng chung cho **Bất động sản**, **Máy & thiết bị**, **Tài sản vô hình**, **Doanh nghiệp** với 3 tab con cố định `Lý thuyết · Bài tập · Model` + `ModelRegistrySlot.tsx`)
+    4. `4. Ôn luyện` (`PracticeExamTab.tsx` + `MockExamRunner.tsx` — Sổ tay lỗi sai tự động thêm/gỡ khi làm MCQ, ghim thủ công cho Tự luận, ghi chú lỗi sai cá nhân; Phòng thi thử tùy chỉnh chuyên đề/số câu/thời gian và tự lưu nháp chống mất bài khi F5).
+- **Cơ sở dữ liệu Supabase (`supabase/schema.sql`)**:
+  - Giữ nguyên toàn bộ bảng Tiếng Anh cũ; bổ sung 7 bảng `kb_*` (`kb_topics`, `kb_references`, `kb_lessons`, `kb_exercises`, `kb_models`, `kb_user_progress`, `kb_exam_sessions`) với khóa chính tổ hợp `(user_id, id)`, RLS đầy đủ và Storage bucket `valuation-media`.
 
-## 3. Việc đang dở / Cần kiểm tra thực tế
-- Đã commit & `git push` bản nâng cấp **Sắp xếp lịch học 3 Tab + Thời gian bắt đầu từng Topic + Chỉnh SRS toàn bộ + Task đa kỹ năng** lên `main` để deploy GitHub Pages (`https://dongtranlinh.github.io/fluentforge-english-studio/`).
-- Cần kiểm tra thực tế trên cả Laptop và Điện thoại (4G) tại link `https://dongtranlinh.github.io/fluentforge-english-studio/` để xác nhận đồng bộ lịch SRS & `studyTasks` giữa 2 thiết bị.
-- Chưa kiểm thử trực tiếp với **YouTube video đang phát thực tế** & **Gemini API Key thật** cho các luồng **Luyện nghe** (AI Quiz, AI Enrich) và **Hội thoại IELTS / Đọc hiểu AI**.
-- (Tùy chọn) Nếu muốn URL GitHub Pages đổi từ `/fluentforge-english-studio/` sang `/eng-stu/`, đổi tên repository trên GitHub Settings → `eng-stu` rồi chạy lại workflow Actions.
+## 3. Việc cần thao tác khi đồng bộ Cloud & Hướng mở rộng Giai đoạn 2
+1. **Cập nhật bảng trên Supabase (1 lần)**: Mở Supabase Dashboard → **SQL Editor** → copy & chạy lại toàn bộ file `supabase/schema.sql` để tạo thêm các bảng `kb_*` và bucket ảnh `valuation-media` (an toàn tuyệt đối cho dữ liệu Tiếng Anh đang có).
+2. **Giai đoạn 2 của phân hệ Thẩm định giá**:
+   - Lập trình chi tiết các bảng tính tương tác trong `src/domains/valuation/components/models/` (Lưới điều chỉnh So sánh BĐS, Thặng dư, DCF, Hao mòn Máy thiết bị, Tiền bản quyền TSVH, WACC & FCFF Doanh nghiệp) cắm vào `ModelRegistrySlot.tsx` và bảng `kb_models` đã dựng sẵn.
+   - Bổ sung học liệu chuyên sâu cho chuyên đề **Thẩm định giá Doanh nghiệp** và dạng bài tập điền bảng tương tác (`interactive_payload` đã dự phòng sẵn trong `kb_exercises`).
 
-## 4. Quyết định đã chốt
-- Giữ thuật toán SM-2, chuẩn hóa ngày theo `Asia/Bangkok`, hỗ trợ Local Demo + Supabase Cloud + Export/Import JSON tương thích ngược.
-- Mọi tính năng AI dùng Gemini API Key cá nhân (BYOK) lưu cục bộ trình duyệt; khi chưa có key vẫn báo rõ và hỗ trợ đầy đủ luồng thủ công/cục bộ.
-- Mọi thao tác CRUD Topic/Card/ThinkingSession/ListeningProgress đều đi qua `useApp()` trong `src/context/AppContext.tsx`; khi thêm trường mới cho Topic/ListeningProgress giữ optional để tương thích dữ liệu cũ.
-
-## 5. Lưu ý kỹ thuật
-- Môi trường Windows PowerShell 5.1: dùng `;` thay cho `&&` khi chạy lệnh nối tiếp.
-- Dữ liệu `localStorage` tách theo domain (giữa `localhost` và GitHub Pages): dùng **Xuất JSON → Nhập JSON** hoặc đăng nhập cùng tài khoản Supabase Cloud để đồng bộ.
-- Nếu kết nối Supabase cũ, chạy lại `supabase/schema.sql` trong SQL Editor để có đủ cột mới.
-- Bundle JS hiện ~1,389.08 kB (cảnh báo chunk > 500 kB của Vite); có thể tách `React.lazy` sau nếu muốn tối ưu tốc độ tải ban đầu.
+## 4. Lưu ý kỹ thuật
 - Quy ước từ người dùng: **chỉ `git push` khi người dùng yêu cầu**.
+- Trên Windows PowerShell 5.1: ưu tiên gọi `npm.cmd` (ví dụ `npm.cmd run build`) để tránh vướng ExecutionPolicy của `npm.ps1`.
+- Mọi file mới trong `src/core/`, `src/engines/` và `src/domains/` đều giữ quy mô mô-đun nhỏ gọn để dễ bảo trì lâu dài.
 
-## 6. Bước tiếp theo gợi ý
-1. Mở đúng 1 link `https://dongtranlinh.github.io/fluentforge-english-studio/` trên cả Laptop và Điện thoại, đăng nhập cùng 1 tài khoản Supabase (dùng **Kiểm tra kết nối Cloud** nếu mạng/extension báo lỗi) để xác nhận đồng bộ 2 chiều qua Wi-Fi và 4G.
-2. Test phát YouTube thực tế và các tính năng Gemini AI (Quiz, Enrich, Hội thoại IELTS) bằng API Key thật.
-3. (Tùy chọn) Code-split các tab lớn (`ListeningStudioTab`, `LibraryTab`, `ThinkingStudioTab`) bằng `React.lazy` để giảm cảnh báo bundle size của Vite.
-
-## 7. Các file chính
-- Cấu hình & tài liệu: `GEMINI.md`, `HANDOFF.md`, `README.md`, `package.json`, `vite.config.ts`, `skills-lock.json`, `.agents/skills/frontend-design/`, `.github/workflows/deploy.yml`, `supabase/schema.sql`
-- Lõi & Kiểu dữ liệu: `src/types/index.ts`, `src/context/AppContext.tsx`, `src/lib/analytics.ts`, `src/lib/storage.ts`, `src/lib/supabase.ts`, `src/lib/localSync.ts`, `src/lib/srs.ts`, `src/lib/srsPlanner.ts`, `src/lib/time.ts`, `src/lib/gemini.ts`, `src/lib/speech.ts`, `src/lib/textContext.ts`, `src/lib/transcriptParser.ts`, `src/lib/vocabImport.ts`
-- Dữ liệu mẫu: `src/data/seedData.ts`, `src/data/listeningData.ts`
-- Giao diện chính & Component dùng chung: `src/App.tsx`, `src/styles/theme.css`, `src/styles/app.css`, `src/components/auth/AuthModal.tsx`, `src/components/auth/PersonalProfileModal.tsx`, `src/components/common/FocusExpandBox.tsx`, `src/components/common/TopicStudyStatsModal.tsx`, `src/components/common/TopicSrsScheduleModal.tsx`, `src/components/common/MasterScheduleCalendar.tsx`, `src/components/common/PracticeSettingsModal.tsx`
-- Các module: `src/components/modules/DashboardTab.tsx`, `src/components/modules/TopicsFlashcardTab.tsx`, `src/components/modules/PracticeHubTab.tsx`, `src/components/modules/ThinkingStudioTab.tsx`, `src/components/modules/TranslationStudioTab.tsx`, `src/components/modules/ListeningStudioTab.tsx`, `src/components/modules/LibraryTab.tsx`, `src/components/settings/SettingsBackupTab.tsx`
+## 5. Các file chính
+- Tài liệu & cấu hình: `GEMINI.md`, `HANDOFF.md`, `package.json`, `vite.config.ts`, `supabase/schema.sql`
+- Core Platform: `src/App.tsx`, `src/core/PlatformContext.tsx`, `src/core/domainRegistry.ts`, `src/core/overlayStack.ts`, `src/core/masterBackup.ts`, `src/core/components/StudioShell.tsx`, `src/core/components/StudioSwitcher.tsx`, `src/core/components/GlobalSettingsModal.tsx`, `src/core/components/WorkspaceErrorBoundary.tsx`
+- Shared Knowledge Engine: `src/engines/knowledge/types.ts`, `src/engines/knowledge/db.ts`, `src/engines/knowledge/syncEngine.ts`, `src/engines/knowledge/mediaService.ts`, `src/engines/knowledge/searchIndex.ts`, `src/engines/knowledge/importValidator.ts`, `src/engines/knowledge/latexMathView.tsx`, `src/engines/knowledge/components/MarkdownLatexView.tsx`, `src/engines/knowledge/components/MarkdownLatexEditor.tsx`, `src/engines/knowledge/components/QuickRefDrawer.tsx`, `src/engines/knowledge/components/GlobalSearchModal.tsx`
+- Phân hệ Tiếng Anh: `src/domains/english/EnglishWorkspace.tsx`, `src/context/AppContext.tsx`, `src/components/modules/*`, `src/lib/*`
+- Phân hệ Thẩm định giá: `src/domains/valuation/ValuationWorkspace.tsx`, `src/domains/valuation/ValuationContext.tsx`, `src/domains/valuation/taxonomySeed.ts`, `src/domains/valuation/styles/valuation.css`, `src/domains/valuation/components/*`

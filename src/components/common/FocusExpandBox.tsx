@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
+import { OVERLAY_PRIORITY, useEscapeLayer } from '../../core/overlayStack';
 
 interface FocusExpandBoxProps {
   title: string;
@@ -27,17 +28,7 @@ export const FocusExpandBox: React.FC<FocusExpandBoxProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  useEffect(() => {
-    if (!isExpanded) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setIsExpanded(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isExpanded]);
+  useEscapeLayer(isExpanded, () => setIsExpanded(false), OVERLAY_PRIORITY.focusExpand);
 
   const toggleExpand = () => setIsExpanded((v) => !v);
 

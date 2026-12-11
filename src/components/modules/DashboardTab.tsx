@@ -27,6 +27,7 @@ import {
   getSkillLabel,
 } from '../../lib/analytics';
 import { FocusExpandBox } from '../common/FocusExpandBox';
+import { StudioSwitcher } from '../../core/components/StudioSwitcher';
 import { MonthlyCalendarCard } from './dashboard/MonthlyCalendarCard';
 import { TopicsStatusTable } from './dashboard/TopicsStatusTable';
 
@@ -110,6 +111,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <PanelLeftOpen size={15} /> Hiện menu
             </button>
           )}
+          <StudioSwitcher compact />
           <div className="course-filter-strip" role="tablist" aria-label="Lọc theo course">
           <button
             className={`course-pill ${selectedCourseId === 'all' ? 'active' : ''}`}

@@ -16,6 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { usePlatform } from '../../core/PlatformContext';
 import { FocusExpandBox } from '../common/FocusExpandBox';
 import {
   CANONICAL_WEB_URL,
@@ -42,6 +43,7 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
     openReviewSchedule,
   } = useApp();
 
+  const { setGlobalModal } = usePlatform();
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [checkingConn, setCheckingConn] = useState(false);
@@ -176,6 +178,13 @@ export const SettingsBackupTab: React.FC<{ onOpenAuth: () => void }> = ({ onOpen
               <strong className="small-text muted-text">Thiết lập hệ thống &amp; đồng bộ</strong>
             </div>
             <div className="toolbar-group">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setGlobalModal('settings')}
+              >
+                <Database size={14} /> Sao lưu Tổng Studio (Tiếng Anh + Định giá)
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

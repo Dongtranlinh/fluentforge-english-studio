@@ -68,6 +68,28 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: 'Newsreader', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
+
+  /* Standardized Overlay Z-Index Contract */
+  --z-sticky-bar: 100;
+  --z-focus-expand: 1100;
+  --z-quick-drawer: 1200;
+  --z-editor-modal: 1300;
+  --z-command-palette: 1400;
+}
+
+/* Academic Slate & Emerald Ledger Palette for Valuation Workspace (Light) */
+[data-domain='valuation'] {
+  --bg: #f3f6f5;
+  --rail-bg: #e7efed;
+  --rail-border: #cfdeda;
+  --rail-active-text: #195e50;
+  --primary: #1f6f5f;
+  --primary-hover: #17584b;
+  --primary-soft: #e3f3ef;
+  --secondary-bg: #eaf3f1;
+  --secondary-border: #cbe0db;
+  --secondary-hover: #dcece8;
+  --secondary-text: #1b5448;
 }
 
 [data-theme='dark'] {
@@ -130,6 +152,27 @@
 
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
   --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='dark'][data-domain='valuation'] {
+  --bg: #0f1415;
+  --surface: #161d1f;
+  --surface-subtle: #1c2628;
+  --surface-hover: #243134;
+  --rail-bg: #12191a;
+  --rail-border: #233133;
+  --rail-active-bg: #1f2e30;
+  --rail-active-text: #7ce8cf;
+  --border: #253336;
+  --border-strong: #35484c;
+  --primary: #45c4a8;
+  --primary-hover: #62d4bb;
+  --primary-text: #0b1916;
+  --primary-soft: rgba(69, 196, 168, 0.16);
+  --secondary-bg: #1c2a2c;
+  --secondary-border: #2c4144;
+  --secondary-hover: #243639;
+  --secondary-text: #c9f3e9;
 }
 
 * {

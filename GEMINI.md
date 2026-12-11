@@ -1,42 +1,48 @@
-# Personal English Studio — Project Guide (`GEMINI.md`)
+# Personal Studio — Project Guide (`GEMINI.md`)
 
-Tài liệu này giúp Antigravity (và bạn) luôn nắm đúng kiến trúc dự án mỗi khi quay lại chỉnh sửa, thêm tính năng hoặc thêm bài học mới.
+Tài liệu này giúp Antigravity (và bạn) luôn nắm đúng kiến trúc dự án đa phân hệ (**Personal Learning & Knowledge Studio**) mỗi khi quay lại chỉnh sửa, thêm tính năng, thêm học liệu hoặc mở thêm môn học mới.
 
-## 1. Tổng quan công nghệ
-- **Frontend**: React 18 + TypeScript + Vite
+## 1. Tổng quan công nghệ & Kiến trúc 4 Tầng
+- **Frontend**: React 18 + TypeScript + Vite (Code-splitting `React.lazy` theo phân hệ & module nặng)
 - **Icons**: `lucide-react`
-- **Styling**: CSS Design Tokens (`src/styles/theme.css`) + Layout/Component styles (`src/styles/app.css`)
-- **Database & Auth**: Supabase (`@supabase/supabase-js`) với chế độ fallback **Local Demo** (`localStorage`) khi chưa cấu hình `.env`
-- **Backup**: Export / Import toàn bộ dữ liệu dạng JSON (`src/lib/storage.ts`)
+- **Styling**:
+  - Core Design Tokens & Z-Index Stack: `src/styles/theme.css` (`[data-theme]` + `[data-domain="valuation"]`)
+  - Phân hệ Tiếng Anh & Primitives dùng chung: `src/styles/app.css`
+  - Phân hệ Thẩm định giá (cô lập & tải lười): `src/domains/valuation/styles/valuation.css`
+- **Database, Storage & Auth**:
+  - Supabase (`@supabase/supabase-js`) dùng chung 1 tài khoản đăng nhập cho toàn Studio (`src/core/PlatformContext.tsx`)
+  - **Tiếng Anh**: Local-first `localStorage` (`fluentforge_english_studio_v1`) + đồng bộ `user_workspaces` & bảng phụ
+  - **Thẩm định giá & các môn học thuật (`kb_*`)**: Local-first **IndexedDB** (`pls_knowledge_v1`) + **Outbox Queue & Watermark Delta Sync** lên 7 bảng `kb_*` (`domain_id = 'valuation'`) + nén ảnh `Ctrl+V` sang WebP lưu offline (`local-media://`) hoặc Supabase Storage (`valuation-media`)
+- **Backup**:
+  - **Master Backup v2** (`src/core/masterBackup.ts`): Xuất/Nhập 1 file JSON tổng cho cả Tiếng Anh + Thẩm định giá (tương thích ngược file backup v1)
+  - **Admin Mini JSON Import** (`src/engines/knowledge/importValidator.ts`): Nạp hàng loạt JSON câu hỏi/điều luật/bài học có Dry-Run kiểm tra trước + AI chuyển văn bản PDF sang JSON
 - **Hosting**: GitHub Pages (`.github/workflows/deploy.yml` + `vite.config.ts`)
 - **Speech & AI**:
-  - Thuần trình duyệt miễn phí: Web Speech API (`speechSynthesis`, `SpeechRecognition`) + `MediaRecorder` (`src/lib/speech.ts`)
-  - Tùy chọn AI nâng cao (BYOK): Gemini API Key nhập trong Cài đặt (`src/lib/gemini.ts`)
+  - Web Speech API (`speechSynthesis`, `SpeechRecognition`) + `MediaRecorder` (`src/lib/speech.ts`)
+  - BYOK Gemini API Key dùng chung toàn Studio (`src/lib/gemini.ts`)
 
-## 2. Cấu trúc thư mục
-- `src/types/index.ts`: Toàn bộ kiểu dữ liệu (`Course`, `Topic`, `VocabCard`, `PracticeLog`, `ThinkingSession`, `AppDataState`, ...)
-- `src/data/seedData.ts`: Dữ liệu mẫu khởi tạo (Course mặc định, Topics, Flashcards, Speaking, Hội thoại, Ngữ pháp, Đọc hiểu, Nghe chép, Thinking Studio)
-- `src/lib/srs.ts`: Thuật toán Spaced Repetition (SM-2) và các hàm tính trạng thái thẻ theo ngày
-- `src/lib/time.ts`: Chuẩn hóa ngày/tuần/tháng theo múi giờ `Asia/Bangkok`
-- `src/lib/analytics.ts`: Tính toán dữ liệu thật cho Tổng quan (phiên hôm nay, độ nhớ 30 ngày, giờ học tuần, streak, tồn đọng, bảng chủ đề khẩn cấp, top kỹ năng yếu & lỗi lặp lại)
-- `src/lib/speech.ts`: Phát âm TTS, nhận diện giọng nói STT, ghi âm Speak Out Loud
-- `src/lib/gemini.ts`: Tích hợp Gemini API tùy chọn (Hội thoại AI, chấm Rewrite)
-- `src/lib/supabase.ts`: Khởi tạo Supabase client (từ `.env` hoặc cấu hình trong UI)
-- `src/lib/storage.ts`: Lưu/tải LocalStorage, đồng bộ Supabase, xuất/nhập JSON
-- `src/context/AppContext.tsx`: State trung tâm, điều hướng 5 mục (**Tổng quan · Ôn thẻ · Luyện tập · Thư viện · Cài đặt**), đồng bộ giữa **Luyện tư duy** và **Thư viện**
-- `src/components/modules/`:
-  - `DashboardTab.tsx` + `dashboard/MonthlyCalendarCard.tsx` + `dashboard/TopicsStatusTable.tsx`: Tổng quan 5 vùng (Hôm nay, 4 chỉ số, Lịch tháng, Bảng chủ đề, Luyện tập có chủ đích)
-  - `TopicsFlashcardTab.tsx` + `review/*`: Mục **Ôn thẻ** (Flashcard SRS trung tâm + Kết hợp, Speaking, Hội thoại IELTS/AI, Ngữ pháp, Đọc hiểu Cloze/MCQ, Test/Game, Nghe Chép)
-  - `PracticeHubTab.tsx`: Mục **Luyện tập** gồm 2 tab (**Luyện dịch Đọc & dịch** & **Luyện tư duy Deliberate Practice**)
-  - `TranslationStudioTab.tsx`: Tab **Luyện dịch** (Dịch từng câu, Dịch đoạn văn, Đọc & dịch báo song ngữ, Bài học của tôi)
-  - `LibraryTab.tsx`: Mục **Thư viện** (Course, Chủ đề, Thêm & Nhập hàng loạt thẻ)
-  - `ThinkingStudioTab.tsx`: Nạp Podcast/Bài báo/Video -> Note từ mới (tạo Topic riêng) -> Speak Out Loud -> Rewrite
-- `src/components/settings/SettingsBackupTab.tsx`: Mục **Cài đặt** (Supabase, Xuất/Nhập JSON, Giới hạn thẻ mới mỗi ngày, TTS, Gemini API Key)
-- `supabase/schema.sql`: Script tạo bảng và Row Level Security (RLS) trên Supabase
+## 2. Cấu trúc thư mục chuẩn
+- **`src/core/` (Tầng 1 — Studio Core Platform)**:
+  - `PlatformContext.tsx`: Quản lý `activeDomain` (`'english' | 'valuation'`, phím tắt `Alt+1` / `Alt+2`), `platformSettings` (Theme, Tên hiển thị, Gemini Key, Supabase config) và phiên Auth dùng chung.
+  - `domainRegistry.ts`: Danh mục đăng ký các phân hệ (`React.lazy`). Khi mở thêm Môn thứ 3, chỉ cần đăng ký thêm 1 mục tại đây.
+  - `overlayStack.ts`: Quản lý ngăn xếp phím `Esc` và thứ tự `z-index` (`FocusExpandBox` < `QuickRefDrawer` < `InlineCrudModal` < `GlobalSearchModal`).
+  - `masterBackup.ts` & `components/` (`StudioShell.tsx`, `StudioSwitcher.tsx`, `GlobalSettingsModal.tsx`, `WorkspaceErrorBoundary.tsx`).
+- **`src/engines/knowledge/` (Tầng 2 — Lõi Tri thức Học thuật Đa môn)**:
+  - `types.ts`, `db.ts`, `syncEngine.ts`, `mediaService.ts`, `searchIndex.ts`, `importValidator.ts`, `latexMathView.tsx`
+  - `components/`: `MarkdownLatexView.tsx` (Markdown + Bảng GFM + Công thức LaTeX + bảo vệ ký hiệu tiền tệ `\$` + chip `[[ref_id]]`), `MarkdownLatexEditor.tsx` (Live Preview + dán ảnh `Ctrl+V`), `QuickRefDrawer.tsx` (tra cứu nhanh + Backlinks), `GlobalSearchModal.tsx` (`Ctrl+K` không dấu).
+- **`src/domains/english/` (Phân hệ 1 — Tiếng Anh)**:
+  - `EnglishWorkspace.tsx`: Bọc an toàn toàn bộ hệ thống Tiếng Anh (`src/context/AppContext.tsx`, `src/types/index.ts`, `src/data/*`, `src/lib/*`, `src/components/modules/*`) và đồng bộ 2 chiều cài đặt chung với `PlatformContext`.
+- **`src/domains/valuation/` (Phân hệ 2 — Thẩm định giá)**:
+  - `ValuationWorkspace.tsx` + `ValuationContext.tsx` + `taxonomySeed.ts` + `styles/valuation.css`
+  - `components/tabs/`: `LawStandardsTab.tsx` (Luật Giá, NĐ, TT, Chuẩn mực), `FoundationTab.tsx` (Nguyên lý, Công thức, Ký hiệu $PV, FV, PMT, IO, VO, R_e$ & Toán tài chính), `AssetValuationTab.tsx` (1 khung Template chuẩn 3 tab con `Lý thuyết · Bài tập · Model` cho BĐS, Máy thiết bị, TSVH, Doanh nghiệp), `PracticeExamTab.tsx` (Dashboard, Sổ tay lỗi sai tự động/thủ công, Phòng thi thử Mock Exam lưu nháp chống mất bài khi F5).
+  - `components/models/ModelRegistrySlot.tsx`: Slot mở sẵn cho bảng tính mô hình hóa giai đoạn 2 (`kb_models`).
+- `supabase/schema.sql`: Toàn bộ bảng Tiếng Anh + 7 bảng `kb_*` (`primary key (user_id, id)`) + Storage bucket `valuation-media` & RLS.
 
-## 3. Quy ước khi chỉnh sửa hoặc mở rộng sau này
-1. **Không sửa trực tiếp vào logic dữ liệu thô trong nhiều component**: Mọi thao tác thêm/sửa/xóa Topic, VocabCard, ThinkingSession đi qua `useApp()` trong `src/context/AppContext.tsx`.
-2. **Liên kết dữ liệu từ Thinking Studio**: Khi tạo hoặc cập nhật `ThinkingSession` và note từ mới, luôn liên kết qua `linkedTopicId` để từ mới xuất hiện ngay trong Flashcard SRS, Test/Game và Nghe chép.
-3. **Luôn giữ tương thích Export/Import JSON**: Nếu thêm trường dữ liệu mới vào `Topic`, `VocabCard` hoặc `ThinkingSession`, cần cập nhật `src/types/index.ts`, `supabase/schema.sql` và kiểm tra hàm import trong `src/lib/storage.ts`.
-4. **GitHub Pages Base Path**: Nếu đổi tên repository GitHub, cập nhật `VITE_BASE_PATH` trong `.github/workflows/deploy.yml` hoặc `vite.config.ts`.
-5. **Kiểm tra trước khi commit**: Chạy `npm run build` để đảm bảo không lỗi TypeScript và Vite build thành công.
+## 3. Quy ước bắt buộc khi chỉnh sửa hoặc mở rộng
+1. **Giữ mỗi file mới gọn (< 400 dòng)**: Tách rõ `types/validator`, `db/sync`, `context/hooks` và `views/components`; không nhét CSS của phân hệ mới vào `src/styles/app.css`.
+2. **Không phá vỡ dữ liệu Tiếng Anh cũ**: Mọi thao tác CRUD của Tiếng Anh vẫn đi qua `useApp()` (`src/context/AppContext.tsx`) và giữ nguyên key `fluentforge_english_studio_v1`; liên kết Thinking Studio qua `linkedTopicId`.
+3. **Mở rộng môn mới hoặc chuyên đề Định giá mới**:
+   - Chuyên đề tài sản mới điều khiển qua `kb_topics.templateKind` (`'reference-only' | 'theory-practice' | 'asset-3tab' | 'exam-hub'`).
+   - Môn học thuật thứ 3 tái sử dụng nguyên bộ `src/engines/knowledge/` và 7 bảng `kb_*` bằng một `domain_id` mới + khai báo trong `src/core/domainRegistry.ts`.
+4. **Dữ liệu mẫu (`isSeed: true`)**: Dữ liệu khởi tạo trong `taxonomySeed.ts` luôn đặt `isSeed: true` để không đẩy đè dữ liệu Cloud; khi người dùng chỉnh sửa sẽ tự chuyển thành `isSeed: false`.
+5. **Kiểm tra trước khi commit**: Luôn chạy `npm run build` đảm bảo pass `tsc -b && vite build` và **chỉ `git push` khi người dùng yêu cầu**.

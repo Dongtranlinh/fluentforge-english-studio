@@ -2072,7 +2072,7 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  z-index: 50;
+  z-index: var(--z-editor-modal, 1300);
   animation: backdropFade 0.16s ease-out;
 }
 
@@ -3869,7 +3869,7 @@
 .focus-expand-box.is-expanded {
   position: fixed;
   inset: 0;
-  z-index: 85;
+  z-index: var(--z-focus-expand, 1100);
   background: var(--bg);
   padding: 1rem 1.5rem 2.5rem;
   overflow-y: auto;

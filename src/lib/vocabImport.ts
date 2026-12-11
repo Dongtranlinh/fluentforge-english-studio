@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { PartOfSpeech } from '../types';
 
 export interface ImportedVocabRow {
@@ -227,9 +226,49 @@ function parseMatrixToVocab(matrix: unknown[][]): ParsedVocabImport {
   return { rows, matchedColumns, skippedRows, hasHeader };
 }
 
+function parseCsvMatrix(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i += 1) {
+    const ch = csvText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (csvText[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && csvText[i + 1] === '\n') i += 1;
+      row.push(field.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some(Boolean)) rows.push(row);
+  return rows;
+}
+
 export async function parseSpreadsheetFile(file: File): Promise<ParsedVocabImport> {
+  const XLSX = await import('xlsx');
   const lower = file.name.toLowerCase();
-  let workbook: XLSX.WorkBook;
+  let workbook: import('xlsx').WorkBook;
 
   if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt')) {
     const text = await file.text();
@@ -261,7 +300,6 @@ export function parseTabularText(rawText: string): ParsedVocabImport {
     return { rows: [], matchedColumns: [], skippedRows: 0, hasHeader: false };
   }
 
-  // If lines use '|' or '\t', split directly; otherwise parse via XLSX CSV reader
   const usesPipe = lines.some((l) => l.includes('|'));
   const usesTab = lines.some((l) => l.includes('\t'));
 
@@ -271,9 +309,7 @@ export function parseTabularText(rawText: string): ParsedVocabImport {
     return parseMatrixToVocab(matrix);
   }
 
-  const wb = XLSX.read(lines.join('\n'), { type: 'string' });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+  const matrix = parseCsvMatrix(lines.join('\n'));
   return parseMatrixToVocab(matrix);
 }
 
@@ -308,12 +344,11 @@ export function downloadVocabTemplate(format: 'xlsx' | 'csv'): void {
     ],
   ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Vocabulary');
-
   if (format === 'csv') {
-    const csv = '\uFEFF' + XLSX.utils.sheet_to_csv(worksheet);
+    const escapeCsv = (cell: string) =>
+      /[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+    const csvLines = [headers, ...sampleRows].map((r) => r.map(escapeCsv).join(',')).join('\r\n');
+    const csv = '\uFEFF' + csvLines;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -323,7 +358,13 @@ export function downloadVocabTemplate(format: 'xlsx' | 'csv'): void {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  } else {
-    XLSX.writeFile(workbook, 'vocab-import-template.xlsx');
+    return;
   }
+
+  void import('xlsx').then((XLSX) => {
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Vocabulary');
+    XLSX.writeFile(workbook, 'vocab-import-template.xlsx');
+  });
 }

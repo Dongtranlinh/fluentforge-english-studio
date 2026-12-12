@@ -13,7 +13,7 @@ export function createTopicsSeed(): KbTopic[] {
       templateKind: 'reference-only',
       title: 'Tổng quan & Tra cứu văn bản',
       description:
-        'Hệ thống hóa Luật Giá 16/2023/QH15 và trọn bộ 10 Thông tư 2024 (TT 30, 31, 32, 33, 34, 36, 37, 38, 39, 42/2024/TT-BTC).',
+        'Hệ thống hóa 6 Luật (Giá 2023 & 2025, Doanh nghiệp 2020 & 2025, Dân sự 2015, Phá sản 2014), 3 Nghị định (78, 85, 87/2024/NĐ-CP) và 10 Thông tư 2024 — kèm nút Xem toàn văn gốc.',
       sortOrder: 1,
       isActive: true,
       isSeed: true,
@@ -29,7 +29,7 @@ export function createTopicsSeed(): KbTopic[] {
       templateKind: 'theory-practice',
       title: 'Quy định hành nghề & Pháp lý chung',
       description:
-        'Luật Giá 2023, Quy tắc đạo đức (TT 30), Thẻ TĐV (TT 34), Đánh giá DN & Dự phòng RRNN (TT 38), Đào tạo & Cập nhật (TT 39), CSDL Giá (TT 33).',
+        'Luật Giá 2023 & 2025, NĐ 78 & 85/2024, Xử phạt VPHC (NĐ 87/2024), Thẻ TĐV (TT 34), Đánh giá DN & RRNN (TT 38), Đào tạo (TT 39), Luật DN/Dân sự/Phá sản.',
       sortOrder: 2,
       isActive: true,
       isSeed: true,

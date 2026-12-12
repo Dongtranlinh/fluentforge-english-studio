@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { BookMarked, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BookMarked, ChevronDown, ChevronUp, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MarkdownLatexView } from '../../../../engines/knowledge/components/MarkdownLatexView';
 import { KbReference, KbRefType } from '../../../../engines/knowledge/types';
+import { resolveLegalFullText } from '../../legalFullTextRegistry';
 import { useValuation } from '../../ValuationContext';
 
 const REF_TYPE_BADGES: Record<KbRefType, string> = {
@@ -33,7 +34,7 @@ export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
   presetTags = [],
   addButtonLabel = '+ Add Thẻ chuẩn (ref_id)',
 }) => {
-  const { openQuickRef, openCrudEditor, deleteReference } = useValuation();
+  const { openQuickRef, openFullLegalDoc, openCrudEditor, deleteReference } = useValuation();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const toggleExpand = (id: string) => {
@@ -112,6 +113,16 @@ export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
                   </div>
 
                   <div className="toolbar-group">
+                    {resolveLegalFullText(ref) && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => openFullLegalDoc(ref)}
+                        title="Xem toàn văn văn bản pháp luật gốc"
+                      >
+                        <FileText size={13} /> Xem toàn văn
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"

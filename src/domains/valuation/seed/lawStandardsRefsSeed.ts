@@ -45,7 +45,13 @@ export function createLawStandardsRefsSeed(): KbReference[] {
 
 ### 2. Lợi nhuận NSX/NĐT & 3 kỹ thuật hao mòn (Điều 9–12)
 - **LN NSX/NĐT:** Bình quân $\\frac{\\text{LNTT}}{\\text{GVHB} + \\text{CPBH} + \\text{CPQLDN} + \\text{CPTC}}$ trong **$\\ge 3$ năm** của **$\\ge 3$ DN** theo BCTC kiểm toán.
-- **3 kỹ thuật hao mòn:** (1) So sánh ($\\ge 2$ TS tương tự trong $\\le 1$ năm); (2) Tuổi đời ($T_{\\text{hq}}/T_{\\text{kt}}$); (3) Tổng cộng (vật lý + chức năng + ngoại biên; lưu ý **HM ngoại biên do vị trí chỉ có ở BĐS** hoặc TSVH gắn BĐS).`,
+- **3 kỹ thuật hao mòn:**
+  1. *So sánh (Đ10):* $\\ge 2$ TS tương tự giao dịch/chào $\\le 1$ năm (BĐS phải trừ giá trị QSDĐ/quyền thuê đất).
+  2. *Tuổi đời (Đ11):* $H(\\%) = \\frac{T_{\\text{hq}}}{T_{\\text{kt}}} \\times 100\\%$.
+  3. *Tổng cộng (Đ12):*
+     - **HM Vật lý (4 cách):** (a) Khả phục = CP sửa chữa − thu thanh lý; (b) Tỷ lệ sử dụng; (c) Tuổi đời vật lý ($T_{\\text{hq}}/T_{\\text{vật lý}}$); (d) Kết cấu chính ($H = \\frac{\\sum H_i T_i}{\\sum T_i}$).
+     - **HM Chức năng:** Do CP vốn cao ($\\text{CP tái tạo} - \\text{CP thay thế}$) + do CP vận hành cao (hiện tại hóa chênh lệch CP vận hành **sau thuế TNDN** trong $T_{\\text{cl}}$).
+     - **HM Ngoại biên:** Xác định sau HM vật lý & chức năng *(chỉ có yếu tố vị trí ở BĐS hoặc TSVH gắn BĐS)*.`,
       relatedRefCodes: ['ct-hao-mon-tuoi-doi', 'nl-thay-the', 'tt32-thi-truong', 'tt32-thu-nhap'],
       tags: ['tt32', 'chi-phi', 'hao-mon', 'luat-quy-trinh', 'bds', 'may-thiet-bi'],
       sortOrder: 7,
@@ -90,8 +96,10 @@ export function createLawStandardsRefsSeed(): KbReference[] {
 1. **Tiếp cận Thị trường:**
    - **PP Tỷ số bình quân:** $\\ge 3$ DN so sánh ($\\le 1$ năm; niêm yết/UPCoM có giao dịch trong **30 ngày**), chọn **$\\ge 3$ trong 6 tỷ số** ($P/E, P/S, P/B, EV/EBITDA, EV/S, EV/EBIT$). Tăng trưởng tính theo LNST bình quân **3 năm**, EPS lấy **1 năm**.
    - **PP Giá giao dịch:** $\\ge 3$ giao dịch của chính DN ($\\le 1$ năm) hoặc giá 30 ngày trên sàn.
-2. **Tiếp cận Chi phí — PP Tài sản:** $\\text{VCSH} = (\\text{TSHH\\&TC} + \\text{TSVH}) - \\text{Nợ phải trả}$. Đầu tư tài chính phân ngưỡng **100% / 50–100% / <50%**.
-3. **Tiếp cận Thu nhập (dự báo ≥ 3 năm):** **FCFF** (chiết khấu bằng WACC), **FCFE** & **DDM** (chiết khấu bằng $R_e$ theo CAPM VN / CAPM HK / Build-up). *Bẫy thi:* **DDM không cộng TS phi hoạt động là tiền mặt & tương đương tiền**.`,
+2. **Tiếp cận Chi phí — PP Tài sản (Đ14–17):** $\\text{VCSH} = (\\text{TSHH\\&TC} + \\text{TSVH}) - \\text{Nợ phải trả}$ (nợ lấy theo GTT nếu có chứng cứ, không thì theo GTSS).
+   - *Đầu tư TC chưa có giao dịch (Đ15.2):* Nắm **100%** → TĐG toàn bộ DN; **50%–$<100\%$** → TĐG VCSH (hoặc dùng FCFE với $R_e=\\text{ROE}_{5\\text{ năm}}$, $P/B, P/E$ của $\\ge 3$ DN, hay tỷ lệ vốn $\\times$ VCSH kiểm toán); **$<50\%$** → Chương II hoặc 3 cách trên. *(Có giao dịch: chưa niêm yết cần $>50\\%$ VCSH $\\le 1$ năm; niêm yết cần 30 ngày)*.
+   - *TSVH (Đ16):* PP1 (TSVH xác định theo TT 37 + TSVH không xác định: $r_{\\text{TSHH}} \\le WACC \\le r_{\\text{TSVH xác định}}$, $r_{\\text{TSVH không xác định}} \\ge R_e$); PP2 (vốn hóa toàn bộ lợi nhuận TSVH với $r \\ge R_e$).
+3. **Tiếp cận Thu nhập (dự báo $\\ge 3$ năm):** **FCFF** (chiết khấu bằng WACC), **FCFE** & **DDM** (chiết khấu bằng $R_e$ theo CAPM VN / CAPM HK / Build-up). *Bẫy thi:* **DDM không cộng TS phi hoạt động là tiền mặt & tương đương tiền**. Tổng hợp $\\ge 2$ PP dùng **bình quân có trọng số**.`,
       relatedRefCodes: ['ct-tdg-dn-fcff-wacc', 'ky-hieu-dn-tsvh', 'cm-tsvh-so-sanh'],
       tags: ['tt36', 'doanh-nghiep', 'ts-doanh-nghiep', 'luat-quy-trinh'],
       sortOrder: 11,
@@ -142,7 +150,7 @@ export function createLawStandardsRefsSeed(): KbReference[] {
 - **Bẫy đề thi hay gặp:**
   1. **Chi phí bồi thường, giải phóng mặt bằng** **KHÔNG** được tính trong Tổng chi phí phát triển $CP$.
   2. **Lợi nhuận nhà đầu tư** tính trên tổng chi phí gồm giá trị tài sản ban đầu **nhưng KHÔNG gồm chi phí tài chính**.
-  3. **Tỷ suất chiết khấu $r$:** Theo TT 32 hoặc **lãi suất cho vay trung hạn bình quân** VNĐ tại các NHTM Nhà nước nắm **$>50\%$ vốn điều lệ** trên địa bàn cấp tỉnh.`,
+  3. **Tỷ suất chiết khấu $r$:** Theo TT 32 hoặc **lãi suất cho vay trung hạn bình quân** VNĐ tại các NHTM Nhà nước nắm **$>50\\%$ vốn điều lệ** trên địa bàn cấp tỉnh.`,
       relatedRefCodes: ['ct-bds-thang-du', 'tt31-thu-thap-thong-tin', 'tt32-thi-truong', 'tt32-thu-nhap'],
       tags: ['tt42', 'bds', 'ts-bds', 'thu-nhap', 'chi-phi', 'luat-quy-trinh'],
       sortOrder: 15,

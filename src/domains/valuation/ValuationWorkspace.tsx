@@ -22,6 +22,8 @@ import { QuickRefDrawer } from '../../engines/knowledge/components/QuickRefDrawe
 import { GlobalSearchHit } from '../../engines/knowledge/searchIndex';
 import { AdminImportModal } from './components/AdminImportModal';
 import { InlineCrudModal } from './components/InlineCrudModal';
+import { FullLegalDocModal } from './components/shared/FullLegalDocModal';
+import { resolveLegalFullText } from './legalFullTextRegistry';
 import { AssetValuationTab } from './components/tabs/AssetValuationTab';
 import { FoundationTab } from './components/tabs/FoundationTab';
 import { LawStandardsTab } from './components/tabs/LawStandardsTab';
@@ -90,6 +92,9 @@ const ValuationShellInner: React.FC = () => {
     crudTarget,
     openCrudEditor,
     closeCrudEditor,
+    fullDocEntry,
+    openFullLegalDoc,
+    closeFullLegalDoc,
     isSearchOpen,
     setIsSearchOpen,
     isImportOpen,
@@ -339,6 +344,8 @@ const ValuationShellInner: React.FC = () => {
           closeQuickRef();
           openCrudEditor({ kind: 'reference', item: ref });
         }}
+        canOpenFullDoc={(ref) => Boolean(resolveLegalFullText(ref))}
+        onOpenFullDoc={(ref) => openFullLegalDoc(ref)}
         onCreateMissingReference={(missingCode) => {
           closeQuickRef();
           openCrudEditor({ kind: 'reference', presetCode: missingCode });
@@ -347,6 +354,7 @@ const ValuationShellInner: React.FC = () => {
       />
 
       {crudTarget && <InlineCrudModal target={crudTarget} onClose={closeCrudEditor} />}
+      <FullLegalDocModal entry={fullDocEntry} onClose={closeFullLegalDoc} />
       {isImportOpen && <AdminImportModal onClose={() => setIsImportOpen(false)} />}
 
       <GlobalSearchModal

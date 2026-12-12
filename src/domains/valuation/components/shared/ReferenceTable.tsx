@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BookMarked, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BookMarked, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { MarkdownLatexView } from '../../../../engines/knowledge/components/MarkdownLatexView';
 import { normalizeViSearch } from '../../../../engines/knowledge/searchIndex';
 import { KbRefType } from '../../../../engines/knowledge/types';
+import { resolveLegalFullText } from '../../legalFullTextRegistry';
 import { useValuation } from '../../ValuationContext';
 
 const TYPE_META: Record<KbRefType, { label: string; pillClass: string }> = {
@@ -32,6 +33,7 @@ export const ReferenceTable: React.FC<ReferenceTableProps> = ({
     references,
     backlinkMap,
     openQuickRef,
+    openFullLegalDoc,
     openCrudEditor,
     deleteReference,
   } = useValuation();
@@ -220,6 +222,16 @@ export const ReferenceTable: React.FC<ReferenceTableProps> = ({
                   </div>
 
                   <div className="toolbar-group">
+                    {resolveLegalFullText(ref) && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => openFullLegalDoc(ref)}
+                        title="Xem toàn văn văn bản pháp luật gốc"
+                      >
+                        <FileText size={13} /> Xem toàn văn
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"

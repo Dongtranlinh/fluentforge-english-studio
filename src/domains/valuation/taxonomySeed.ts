@@ -3,10 +3,14 @@ import { VALUATION_DOMAIN_ID, ValuationTabGroup } from './seed/constants';
 import { createAssetLessonsSeed } from './seed/assetLessonsSeed';
 import { createAssetsExercisesSeed } from './seed/exercisesAssetsSeed';
 import { createLawFoundationExercisesSeed } from './seed/exercisesLawFoundationSeed';
+import { createExercisesNewLawsSeed } from './seed/exercisesNewLawsSeed';
 import { createFoundationReferencesSeed } from './seed/foundationReferencesSeed';
 import { createLawFoundationLessonsSeed } from './seed/lawFoundationLessonsSeed';
+import { createLawNewDocsLessonsSeed } from './seed/lawNewDocsLessonsSeed';
 import { createLawPracticeReferencesSeed } from './seed/lawReferencesSeed';
 import { createLawStandardsRefsSeed } from './seed/lawStandardsRefsSeed';
+import { createLawsCorporateCivilRefsSeed } from './seed/lawsCorporateCivilRefsSeed';
+import { createLawsPriceDecreesRefsSeed } from './seed/lawsPriceDecreesRefsSeed';
 import { createTopicsSeed } from './seed/topicsSeed';
 
 export { VALUATION_DOMAIN_ID };
@@ -22,15 +26,19 @@ export function createValuationSeedData(): {
     topics: createTopicsSeed(),
     references: [
       ...createLawPracticeReferencesSeed(),
+      ...createLawsPriceDecreesRefsSeed(),
+      ...createLawsCorporateCivilRefsSeed(),
       ...createLawStandardsRefsSeed(),
       ...createFoundationReferencesSeed(),
     ],
     lessons: [
       ...createLawFoundationLessonsSeed(),
+      ...createLawNewDocsLessonsSeed(),
       ...createAssetLessonsSeed(),
     ],
     exercises: [
       ...createLawFoundationExercisesSeed(),
+      ...createExercisesNewLawsSeed(),
       ...createAssetsExercisesSeed(),
     ],
   };

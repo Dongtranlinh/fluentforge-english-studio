@@ -16,10 +16,16 @@ export function createLawPracticeReferencesSeed(): KbReference[] {
         'TĐG là hoạt động tư vấn xác định giá trị tài sản tại một địa điểm, thời điểm, phục vụ mục đích nhất định theo Chuẩn mực TĐGVN. Nghiêm cấm thông đồng, phát hành chứng thư khống, hành nghề không đủ ĐK hoặc xung đột lợi ích.',
       contentMd: `### Nội dung cốt lõi từ Luật Giá số 16/2023/QH15
 - **Khái niệm (Khoản 16 Điều 4):** Hoạt động tư vấn xác định giá trị của tài sản TĐG tại một địa điểm, thời điểm, phục vụ cho mục đích nhất định do DN TĐG hoặc Hội đồng TĐG thực hiện theo Chuẩn mực TĐGVN.
-- **Thẩm định viên về giá:** Không được ký Chứng thư TĐG khi không trực tiếp thực hiện hoặc không đăng ký hành nghề tại DN TĐG đó; phải tuân thủ 5 quy tắc đạo đức tại [[tt30-dao-duc-pham-vi]].
-- **Độc lập khách quan:** DN TĐG không được thẩm định cho khách hàng mà DN hoặc TĐV có phần vốn góp/lợi ích xung đột theo quy định pháp luật.
-- **Liên kết văn bản dưới luật:** [[tt34-the-tdv]] (Thẻ TĐV), [[tt38-danh-gia-dn-tdg]] (Đánh giá DN TĐG & Dự phòng RRNN), [[tt39-dao-tao-cap-nhat]] (Đào tạo & Cập nhật kiến thức).`,
-      relatedRefCodes: ['tt30-dao-duc-pham-vi', 'tt30-hieu-luc-chung-thu', 'tt34-the-tdv', 'tt38-danh-gia-dn-tdg'],
+- **8 Nhóm bị cấm (Điều 7):**
+  1. *CQ QLNN & người có chức vụ:* can thiệp trái thẩm quyền, tiết lộ thông tin, thông đồng.
+  2. *Tổ chức, cá nhân chung:* loan tin sai, gian lận giá, lợi dụng khẩn cấp tăng giá bất hợp lý, dùng chứng thư giả, ký chứng thư/báo cáo khi không là TĐV.
+  3. *DN TĐG:* cạnh tranh không lành mạnh, TĐG cho **người có liên quan** theo Luật DN, kê khai giả mạo hồ sơ, **phát hành khống chứng thư**.
+  4. *TĐV về giá:* giả mạo/cho thuê/cho mượn thẻ, **lập chứng thư/báo cáo với tư cách cá nhân**, ký sai lĩnh vực/thiếu ĐK, lập khống báo cáo/tài liệu.
+  5–6. *Hội đồng TĐG & Thành viên:* can thiệp tính độc lập, lập khống thông báo KQ/báo cáo, thông đồng.
+  7. *Khách hàng & bên thứ ba:* cố ý cung cấp TT sai lệch, dùng chứng thư hết hiệu lực hoặc sai mục đích/tài sản/số lượng tại HĐ.
+  8. *CQ/tổ chức khác:* ban hành văn bản đặt thêm điều kiện hạn chế DN TĐG/TĐV trái Luật Giá.
+- **Liên kết:** [[luat-gia-2023-chuong-6]], [[luat-gia-2025-sua-doi]], [[nd78-2024-tdg]], [[nd87-2024-xu-phat-gia]].`,
+      relatedRefCodes: ['luat-gia-2023-chuong-6', 'tt30-dao-duc-pham-vi', 'tt30-hieu-luc-chung-thu', 'nd87-2024-xu-phat-gia'],
       tags: ['luat-gia-2023', 'hanh-nghe', 'luat-hanh-nghe'],
       sortOrder: 1,
       isSeed: true,
@@ -100,10 +106,11 @@ Phải áp dụng **ít nhất 02 phương pháp TĐG**, **TRỪ 03 trường h�
 5. Xác định giá trị tài sản theo các cách tiếp cận ([[tt32-thi-truong]], [[tt32-chi-phi]], [[tt32-thu-nhap]]).
 6. Lập **Báo cáo TĐG** (11 nội dung) kèm **Chứng thư TĐG** (14 nội dung, mẫu Phụ lục I) hoặc **Thông báo kết quả TĐG** (11 nội dung, mẫu Phụ lục II) & lưu trữ hồ sơ.
 
-### 2. Mốc thời hạn & Quy tắc bắt buộc
-- **Số chứng thư:** \`[Phần số Mã DN]/[Năm]/[STT]\` (VD: \`001/2023/6\`).
-- **Hiệu lực tối đa:** Không quá **06 tháng** kể từ ngày phát hành (gắn với điều kiện pháp lý, kinh tế–kỹ thuật và thị trường).
-- **Thời hạn lưu trữ hồ sơ:** Tối thiểu **10 năm** (bản giấy và/hoặc dữ liệu điện tử).`,
+### 2. Mốc thời hạn, Nội dung bắt buộc & Lưu trữ Hồ sơ (06 tháng / 10 năm)
+- **Báo cáo TĐG (11 nội dung cơ bản):** (1) Thông tin cá nhân/tổ chức lập; (2) Thông tin phạm vi cuộc TĐG; (3) Thông tin tài sản TĐG (theo TT 31); (4) Thị trường giao dịch; (5) Giả thiết & giả thiết đặc biệt; (6) Cách tiếp cận & phương pháp; (7) Giá trị tài sản; (8) Thời hạn hiệu lực; (9) Điều khoản loại trừ & hạn chế; (10) Chữ ký (TĐV + NĐDPL/người quản lý được ủy quyền là TĐV hoặc người đứng đầu CN); (11) Phụ lục.
+- **Chứng thư TĐG (14 nội dung, Phụ lục I):** Số HĐ; Tên/địa chỉ DN hoặc CN; Khách hàng; Tài sản; Mục đích; Thời điểm; Cơ sở giá trị; Giả thiết & giả thiết đặc biệt; Tên cách tiếp cận & PP; Điều khoản loại trừ & hạn chế; Giá trị tài sản; Họ tên–số thẻ–chữ ký TĐV; Chữ ký–đóng dấu NĐDPL/CN; Thời hạn hiệu lực. Số hiệu: \`[Mã DN]/[Năm]/[STT]\`.
+- **Hiệu lực tối đa:** Không quá **06 tháng** kể từ ngày phát hành.
+- **Lưu trữ hồ sơ tối thiểu 10 năm (7 nhóm tài liệu):** (a) Bản gốc Báo cáo TĐG; (b) Bản gốc Chứng thư; (c) Bản gốc/sao y HĐ TĐG & biên bản thanh lý (hoặc văn bản yêu cầu); (d) Tài liệu TSTĐG & TSSS; (đ) Báo cáo chuyên gia (nếu có); (e) Biên bản khảo sát, ảnh chụp, TT thu thập; (g) Tài liệu phân tích, tính toán của TĐV.`,
       relatedRefCodes: ['luat-gia-2023-d55', 'tt30-dao-duc-pham-vi', 'tt31-thu-thap-thong-tin'],
       tags: ['tt30', 'quy-trinh', 'chung-thu', 'luat-quy-trinh'],
       sortOrder: 4,
@@ -131,9 +138,9 @@ Phải áp dụng **ít nhất 02 phương pháp TĐG**, **TRỪ 03 trường h�
 2. Tài sản bị **mất, thất lạc hoặc hủy hoại hoàn toàn**.
 3. **Không thể tiếp cận trực tiếp** do nguyên nhân khách quan/bất khả kháng *(phải nêu rõ ảnh hưởng trong Báo cáo & Chứng thư)*.
 
-### 3. Bằng chứng & Phân tích HBU (Điều 6.2 & Điều 8)
-- Thông tin từ **Internet** phải lưu link cụ thể + ảnh chụp minh chứng + phiếu thu thập có chữ ký.
-- **Sử dụng tốt nhất và có hiệu quả nhất (HBU):** Chỉ áp dụng đối với **Bất động sản** (Điều 8.1.d).`,
+### 3. Bằng chứng, Chữ ký & 5 Nhóm phân tích trong Báo cáo (Điều 6.2 & Điều 8)
+- **Chữ ký & Lưu trữ bằng chứng:** Phiếu khảo sát phải có họ tên & chữ ký người thu thập (và bên yêu cầu nếu là thông tin pháp lý/KT–KT); ý kiến chuyên gia lưu văn bản có chữ ký/dấu & HĐ tư vấn; nguồn **Internet** phải lưu link cụ thể + ảnh chụp minh chứng + phiếu thu thập có chữ ký.
+- **5 nhóm nội dung phân tích trong Báo cáo TĐG (Đ8):** (a) Thông tin cơ bản (yêu cầu, mục đích, thời điểm, căn cứ pháp lý, cơ sở giá trị); (b) Đặc điểm pháp lý, kinh tế–kỹ thuật; (c) Thị trường tài sản; (d) **HBU — CHỈ áp dụng cho Bất động sản**; (đ) Nội dung khác.`,
       relatedRefCodes: ['tt30-hieu-luc-chung-thu', 'tt33-csdl-gia', 'tt42-tdg-bds', 'nl-thay-the'],
       tags: ['tt31', 'quy-trinh', 'luat-quy-trinh', 'bds', 'may-thiet-bi'],
       sortOrder: 5,
@@ -205,7 +212,11 @@ Phải áp dụng **ít nhất 02 phương pháp TĐG**, **TRỪ 03 trường h�
         'Hiệu lực **01/07/2024** (thay TT 38/2014, 323/2016, 25/2019, 60/2021...). Đánh giá DN theo thang **100 điểm** (15/04–31/05, công khai **trước 30/06**). Dự phòng RRNN **1% DT không VAT**, hoàn nhập phần vượt **10% DT bình quân 3 năm**.',
       contentMd: `### 1. Đánh giá hoạt động DN TĐG (Điều 3 & Phụ lục I)
 - **Điều kiện:** Có GCN trước kỳ đánh giá (**01/01–31/12**), đủ ĐK hoạt động $\\ge 6$ tháng trong kỳ và đủ ĐK trong giai đoạn đánh giá (**15/04–31/05**). *(Kết quả đánh giá KHÔNG phản ánh chất lượng từng Chứng thư cụ thể)*.
-- **Thang 100 điểm (6 nhóm):** (I) Duy trì ĐK hoạt động **25đ**; (II) Chấp hành PL & nghĩa vụ **50đ** *(VPHC trừ 10đ/lần; đình chỉ KD hoặc có TĐV bị tước thẻ trừ hết 30đ)*; (III) Xây dựng & phổ biến VBQPPL **10đ**; (IV) Hợp tác quốc tế **5đ** *(AVA 1,5đ/TĐV max 3đ; IVSC 2đ)*; (V) Phối hợp QLNN **5đ**; (VI) NCKH **5đ**.
+- **Thang 100 điểm (6 nhóm — Phụ lục I):**
+  - **I. Duy trì ĐK (25đ):** Duy trì GCN (5đ); Số lượng TĐV TB (5đ: >15đạt 5đ); Số chứng thư (2,5đ: $\\ge 5000$ đạt 2,5đ); Doanh thu TĐG (2,5đ: >30 tỷ đạt 2,5đ); Chi nhánh (5đ: $\\ge 6$ CN đạt 5đ); Lĩnh vực (5đ: cả TS & DN đạt 5đ).
+  - **II. Chấp hành PL (50đ):** Báo cáo (5đ); Không VPHC (30đ — mỗi lần VPHC trừ **10đ**, bị đình chỉ KD hoặc có TĐV bị tước thẻ **trừ hết 30đ**); Không khiếu nại/tố cáo lỗi DN (15đ — trừ 1đ/vụ).
+  - **III. VBQPPL (10đ):** Góp ý VB (5đ); NĐDPL dự Hội nghị GĐ (2,5đ); Dự hội nghị phổ biến (2,5đ).
+  - **IV–VI (15đ):** Hợp tác QT **5đ** *(AVA 1,5đ/TĐV max 3đ; IVSC 2đ)*; Phối hợp QLNN **5đ** *(1đ/cuộc)*; NCKH **5đ** *(0,5–1đ/bài)*.
 
 ### 2. Dự phòng RRNN, Chế độ báo cáo & Chi phí HĐ TĐG
 - **Dự phòng RRNN (Điều 4):** DN không mua BH trách nhiệm nghề nghiệp trích **1% doanh thu dịch vụ TĐG (không VAT)** cuối năm. Số dư vượt **10% DT dịch vụ bình quân 3 năm gần nhất** → hoàn nhập thu nhập khác.

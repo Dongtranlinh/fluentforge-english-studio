@@ -26,6 +26,7 @@ import {
   VALUATION_DOMAIN_ID,
   ValuationTabGroup,
 } from './taxonomySeed';
+import { LegalFullTextEntry, resolveLegalFullText } from './legalFullTextRegistry';
 
 export type CrudEditorTarget =
   | {
@@ -60,6 +61,9 @@ interface ValuationContextValue {
   crudTarget: CrudEditorTarget | null;
   openCrudEditor: (target: CrudEditorTarget) => void;
   closeCrudEditor: () => void;
+  fullDocEntry: LegalFullTextEntry | null;
+  openFullLegalDoc: (ref: Pick<KbReference, 'refType' | 'docNumber' | 'code'>) => void;
+  closeFullLegalDoc: () => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
   isImportOpen: boolean;
@@ -140,6 +144,7 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activeCode?: string;
   }>({ isOpen: false, codes: [] });
   const [crudTarget, setCrudTarget] = useState<CrudEditorTarget | null>(null);
+  const [fullDocEntry, setFullDocEntry] = useState<LegalFullTextEntry | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -385,6 +390,20 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const closeCrudEditor = useCallback(() => {
     setCrudTarget(null);
+  }, []);
+
+  const openFullLegalDoc = useCallback(
+    (ref: Pick<KbReference, 'refType' | 'docNumber' | 'code'>) => {
+      const resolved = resolveLegalFullText(ref);
+      if (resolved) {
+        setFullDocEntry(resolved);
+      }
+    },
+    []
+  );
+
+  const closeFullLegalDoc = useCallback(() => {
+    setFullDocEntry(null);
   }, []);
 
   // CRUD Actions
@@ -756,6 +775,9 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     crudTarget,
     openCrudEditor,
     closeCrudEditor,
+    fullDocEntry,
+    openFullLegalDoc,
+    closeFullLegalDoc,
     isSearchOpen,
     setIsSearchOpen,
     isImportOpen,

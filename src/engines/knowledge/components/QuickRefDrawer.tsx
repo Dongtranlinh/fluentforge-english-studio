@@ -23,6 +23,8 @@ interface QuickRefDrawerProps {
   backlinkMap: Map<string, KbBacklinkSummary>;
   onClose: () => void;
   onEditReference?: (ref: KbReference) => void;
+  canOpenFullDoc?: (ref: KbReference) => boolean;
+  onOpenFullDoc?: (ref: KbReference) => void;
   onCreateMissingReference?: (missingCode: string) => void;
   onJumpToTopic?: (topicSlug: string) => void;
 }
@@ -35,6 +37,8 @@ export const QuickRefDrawer: React.FC<QuickRefDrawerProps> = ({
   backlinkMap,
   onClose,
   onEditReference,
+  canOpenFullDoc,
+  onOpenFullDoc,
   onCreateMissingReference,
   onJumpToTopic,
 }) => {
@@ -73,6 +77,16 @@ export const QuickRefDrawer: React.FC<QuickRefDrawerProps> = ({
             <strong>Tra cứu nhanh (Quick Drawer)</strong>
           </div>
           <div className="toolbar-group">
+            {currentRef && onOpenFullDoc && (!canOpenFullDoc || canOpenFullDoc(currentRef)) && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenFullDoc(currentRef)}
+                title="Mở toàn văn văn bản pháp luật gốc"
+              >
+                <FileText size={13} /> Xem toàn văn
+              </button>
+            )}
             {currentRef && onEditReference && (
               <button
                 type="button"

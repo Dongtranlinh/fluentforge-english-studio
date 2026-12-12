@@ -158,7 +158,7 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const activeTopics = [...tAll, ...missingTopics]
-      .filter((x) => !x.deletedAt)
+      .filter((x) => !x.deletedAt && x.slug !== 'luat-chuan-muc-tiep-can')
       .sort((a, b) => a.sortOrder - b.sortOrder);
     const activeRefs = [...rAll, ...missingRefs]
       .filter((x) => !x.deletedAt)

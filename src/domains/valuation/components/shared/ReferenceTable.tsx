@@ -54,7 +54,11 @@ export const ReferenceTable: React.FC<ReferenceTableProps> = ({
     return Array.from(docs);
   }, [scopedRefs]);
 
+  const hasActiveSearch =
+    Boolean(search.trim()) || typeFilter !== 'all' || docFilter !== 'all';
+
   const filtered = useMemo(() => {
+    if (!hasActiveSearch) return [];
     const q = normalizeViSearch(search);
     return scopedRefs.filter((r) => {
       if (typeFilter !== 'all' && r.refType !== typeFilter) return false;
@@ -64,7 +68,14 @@ export const ReferenceTable: React.FC<ReferenceTableProps> = ({
         `${r.code} ${r.symbolNotation} ${r.docNumber} ${r.title} ${r.summaryMd} ${r.contentMd} ${r.tags.join(' ')}`
       ).includes(q);
     });
-  }, [scopedRefs, typeFilter, docFilter, search]);
+  }, [scopedRefs, typeFilter, docFilter, search, hasActiveSearch]);
+
+  const suggestionChips = useMemo(() => {
+    return scopedRefs.slice(0, 8).map((r) => ({
+      code: r.code,
+      label: r.symbolNotation ? `${r.symbolNotation} (${r.code})` : r.docNumber ? `${r.docNumber} · ${r.code}` : r.code,
+    }));
+  }, [scopedRefs]);
 
   return (
     <div className="stack-md">
@@ -135,10 +146,33 @@ export const ReferenceTable: React.FC<ReferenceTableProps> = ({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {!hasActiveSearch ? (
+        <div className="card stack-md" style={{ padding: '1.5rem' }}>
+          <div className="stack-xs">
+            <strong>Gợi ý tra cứu nhanh ({scopedRefs.length} mục sẵn sàng trong kho)</strong>
+            <p className="small-text muted-text">
+              Gõ từ khóa (có dấu hoặc không dấu), số văn bản, ký hiệu hoặc bấm vào gợi ý bên dưới để hiển thị kết quả — giao diện mặc định giữ gọn để bạn tra cứu tập trung.
+            </p>
+          </div>
+          {suggestionChips.length > 0 && (
+            <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.4rem' }}>
+              {suggestionChips.map((chip) => (
+                <button
+                  key={chip.code}
+                  type="button"
+                  className="kb-ref-chip"
+                  onClick={() => setSearch(chip.code)}
+                >
+                  <Search size={11} /> {chip.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
           <p className="muted-text">
-            Chưa có mục tra cứu nào khớp bộ lọc. Bấm <strong>+ Add Data</strong> để thêm mới ngay tại đây.
+            Không tìm thấy mục tra cứu nào khớp "{search || typeFilter}". Bấm <strong>+ Add Data</strong> để thêm mới ngay tại đây.
           </p>
         </div>
       ) : (

@@ -9,6 +9,7 @@ import { ReferenceTable } from '../shared/ReferenceTable';
 export const LawStandardsTab: React.FC = () => {
   const { activeTopicSlug, topics, references, lessons, exercises } = useValuation();
   const [subView, setSubView] = useState<'theory' | 'exercises'>('theory');
+  const [lawTypeFilter, setLawTypeFilter] = useState<KbRefType | 'all'>('all');
 
   const currentTopic = topics.find((t) => t.slug === activeTopicSlug);
 
@@ -24,13 +25,15 @@ export const LawStandardsTab: React.FC = () => {
 
   const linkedRefs = useMemo(() => {
     if (activeTopicSlug === 'luat-hanh-nghe') {
-      return references.filter(
-        (r) =>
-          r.refType === 'law' ||
-          r.refType === 'decree' ||
+      return references.filter((r) => {
+        const isLawFamily =
+          ['law', 'decree', 'circular', 'standard'].includes(r.refType) ||
           r.tags.includes('hanh-nghe') ||
-          r.tags.includes('luat-hanh-nghe')
-      );
+          r.tags.includes('luat-hanh-nghe');
+        if (!isLawFamily) return false;
+        if (lawTypeFilter !== 'all' && r.refType !== lawTypeFilter) return false;
+        return true;
+      });
     }
     if (activeTopicSlug === 'luat-quy-trinh') {
       return references.filter(
@@ -40,20 +43,8 @@ export const LawStandardsTab: React.FC = () => {
           r.tags.includes('luat-quy-trinh')
       );
     }
-    if (activeTopicSlug === 'luat-chuan-muc-tiep-can') {
-      return references.filter(
-        (r) =>
-          r.refType === 'standard' ||
-          r.tags.includes('tt31') ||
-          r.tags.includes('tt32') ||
-          r.tags.includes('chi-phi') ||
-          r.tags.includes('thi-truong') ||
-          r.tags.includes('thu-nhap') ||
-          r.tags.includes('luat-chuan-muc-tiep-can')
-      );
-    }
     return [];
-  }, [references, activeTopicSlug]);
+  }, [references, activeTopicSlug, lawTypeFilter]);
 
   if (!currentTopic || currentTopic.templateKind === 'reference-only') {
     return (
@@ -61,17 +52,17 @@ export const LawStandardsTab: React.FC = () => {
         groupMode="law"
         allowedTypes={['law', 'decree', 'circular', 'standard']}
         title="Tổng quan & Tra cứu Văn bản Pháp luật - Chuẩn mực TĐG"
-        subtitle="Tổng hợp tự động toàn bộ Luật Giá 2023, Nghị định, Thông tư (30, 31, 32, 36, 37, 42/2024/TT-BTC) và Chuẩn mực đã nhập ở các mục bên dưới."
+        subtitle="Nhập từ khóa để tra cứu nhanh Luật Giá 2023, Nghị định, Thông tư (30, 31, 32, 36, 37, 42/2024/TT-BTC) và Chuẩn mực TĐG."
       />
     );
   }
 
   const presetRefType: KbRefType =
     activeTopicSlug === 'luat-hanh-nghe'
-      ? 'law'
-      : activeTopicSlug === 'luat-chuan-muc-tiep-can'
-        ? 'standard'
-        : 'circular';
+      ? lawTypeFilter !== 'all'
+        ? lawTypeFilter
+        : 'law'
+      : 'circular';
 
   return (
     <div className="stack-md">
@@ -98,17 +89,40 @@ export const LawStandardsTab: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {subView === 'theory' && activeTopicSlug === 'luat-hanh-nghe' && (
+          <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.35rem' }}>
+            {(
+              [
+                { id: 'all', label: 'Tất cả văn bản' },
+                { id: 'law', label: 'Luật Giá' },
+                { id: 'decree', label: 'Nghị định' },
+                { id: 'circular', label: 'Thông tư BTC' },
+                { id: 'standard', label: 'Chuẩn mực TĐG' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`course-pill ${lawTypeFilter === f.id ? 'active' : ''}`}
+                onClick={() => setLawTypeFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {subView === 'theory' ? (
         <>
           <LinkedReferenceStrip
-            title="Điều luật & Chuẩn mực liên quan (Đồng bộ với tab Tra cứu & Quick Drawer)"
+            title="Văn bản Luật, Nghị định, Thông tư & Chuẩn mực TĐG"
             references={linkedRefs}
             presetGroup="law"
             presetRefType={presetRefType}
             presetTags={[activeTopicSlug]}
-            addButtonLabel="+ Add Điều luật / Chuẩn mực"
+            addButtonLabel="+ Add Luật / Thông tư / Chuẩn mực"
           />
           <LessonSection topicSlug={currentTopic.slug} lessons={topicLessons} />
         </>

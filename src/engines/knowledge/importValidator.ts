@@ -64,7 +64,7 @@ export function resolveImportedTopicAndApproach(
   else if (s.startsWith('mtb-') || s.startsWith('may-')) topicSlug = 'ts-may-thiet-bi';
   else if (s.startsWith('tsvh-') || s.startsWith('vo-hinh-')) topicSlug = 'ts-vo-hinh';
   else if (s.startsWith('dn-') || s.startsWith('doanh-nghiep-')) topicSlug = 'ts-doanh-nghiep';
-  else if (s.startsWith('luat-cm-')) topicSlug = 'luat-chuan-muc-tiep-can';
+  else if (s.startsWith('luat-cm-') || s === 'luat-chuan-muc-tiep-can') topicSlug = 'luat-hanh-nghe';
 
   const methodTag = s.includes('tong-hop') ? 'tong-hop' : '';
   return { topicSlug, approach, methodTag };

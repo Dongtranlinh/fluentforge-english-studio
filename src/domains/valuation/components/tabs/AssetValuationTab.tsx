@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { KbExerciseType, KbValuationApproach } from '../../../../engines/knowledge/types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { KbExerciseType, KbReference, KbValuationApproach } from '../../../../engines/knowledge/types';
 import { useValuation } from '../../ValuationContext';
 import { ModelRegistrySlot } from '../models/ModelRegistrySlot';
 import { ExerciseList } from '../shared/ExerciseList';
@@ -32,6 +32,10 @@ export const AssetValuationTab: React.FC = () => {
   const topicSlug = assetTopic?.slug ?? 'ts-bds';
   const assetMethods = assetTopic?.meta?.methods ?? [];
 
+  useEffect(() => {
+    setMethodFilter('all');
+  }, [topicSlug]);
+
   const filteredLessons = useMemo(() => {
     return lessons.filter((l) => {
       if (l.topicSlug !== topicSlug) return false;
@@ -45,22 +49,72 @@ export const AssetValuationTab: React.FC = () => {
     [exercises, topicSlug]
   );
 
+  const inferRefApproach = (r: KbReference, citedApproaches: Map<string, Set<KbValuationApproach>>): KbValuationApproach | 'untagged' => {
+    const t = r.tags.map((x) => x.toLowerCase());
+    if (t.some((x) => x.includes('thi-truong') || x.includes('so-sanh') || x === 'market')) {
+      return 'market';
+    }
+    if (t.some((x) => x.includes('chi-phi') || x.includes('hao-mon') || x === 'cost')) {
+      return 'cost';
+    }
+    if (
+      t.some(
+        (x) =>
+          x.includes('thu-nhap') ||
+          x.includes('von-hoa') ||
+          x.includes('dcf') ||
+          x.includes('ban-quyen') ||
+          x === 'income'
+      )
+    ) {
+      return 'income';
+    }
+    const cited = citedApproaches.get(r.code);
+    if (cited && cited.size === 1) {
+      return Array.from(cited)[0];
+    }
+    return 'general';
+  };
+
   const linkedAssetRefs = useMemo(() => {
     const assetTag = assetTopic?.assetType ?? '';
+    const citedApproaches = new Map<string, Set<KbValuationApproach>>();
     const citedCodes = new Set<string>();
+
     for (const l of lessons) {
-      if (l.topicSlug === topicSlug) l.refIds.forEach((c) => citedCodes.add(c));
+      if (l.topicSlug === topicSlug) {
+        l.refIds.forEach((c) => {
+          citedCodes.add(c);
+          if (!citedApproaches.has(c)) citedApproaches.set(c, new Set());
+          citedApproaches.get(c)!.add(l.approach);
+        });
+      }
     }
     for (const ex of allAssetExercises) {
-      ex.refIds.forEach((c) => citedCodes.add(c));
+      ex.refIds.forEach((c) => {
+        citedCodes.add(c);
+        if (!citedApproaches.has(c)) citedApproaches.set(c, new Set());
+        citedApproaches.get(c)!.add(ex.approach);
+      });
     }
-    return references.filter(
-      (r) =>
+
+    return references.filter((r) => {
+      const belongsToAsset =
         citedCodes.has(r.code) ||
         r.tags.includes(topicSlug) ||
-        (assetTag && r.tags.includes(assetTag))
-    );
-  }, [references, lessons, allAssetExercises, topicSlug, assetTopic?.assetType]);
+        (assetTag && r.tags.includes(assetTag));
+      if (!belongsToAsset) return false;
+
+      if (theoryApproach !== 'all') {
+        const refApproach = inferRefApproach(r, citedApproaches);
+        const matchesCited = citedApproaches.get(r.code)?.has(theoryApproach);
+        if (refApproach !== theoryApproach && !matchesCited) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [references, lessons, allAssetExercises, topicSlug, assetTopic?.assetType, theoryApproach]);
 
   const filteredExercises = useMemo(() => {
     return allAssetExercises.filter((e) => {
@@ -185,7 +239,11 @@ export const AssetValuationTab: React.FC = () => {
             references={linkedAssetRefs}
             presetGroup="law"
             presetRefType="standard"
-            presetTags={[topicSlug, ...(assetTopic.assetType ? [assetTopic.assetType] : [])]}
+            presetTags={[
+              topicSlug,
+              ...(assetTopic.assetType ? [assetTopic.assetType] : []),
+              ...(theoryApproach !== 'all' ? [theoryApproach] : []),
+            ]}
             addButtonLabel="+ Add Căn cứ / Công thức"
           />
           <LessonSection

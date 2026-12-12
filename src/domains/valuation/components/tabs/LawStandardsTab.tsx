@@ -52,7 +52,7 @@ export const LawStandardsTab: React.FC = () => {
         groupMode="law"
         allowedTypes={['law', 'decree', 'circular', 'standard']}
         title="Tổng quan & Tra cứu Văn bản Pháp luật - Chuẩn mực TĐG"
-        subtitle="Nhập từ khóa để tra cứu nhanh Luật Giá 2023, Nghị định, Thông tư (30, 31, 32, 36, 37, 42/2024/TT-BTC) và Chuẩn mực TĐG."
+        subtitle="Nhập từ khóa để tra cứu nhanh Luật Giá 2023, Nghị định, Thông tư (30, 31, 32, 33, 34, 36, 37, 38, 39, 42/2024/TT-BTC) và Chuẩn mực TĐG."
       />
     );
   }

@@ -91,6 +91,35 @@ function makeKbId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function mergeSeedRecords<
+  T extends { id: string; isSeed: boolean; updatedAt: string; deletedAt?: string | null }
+>(
+  existingList: T[],
+  seedList: T[],
+  uniqueKey?: (item: T) => string
+): { toPersist: T[]; mergedAll: T[] } {
+  const byId = new Map(existingList.map((item) => [item.id, item]));
+  const existingKeys = uniqueKey ? new Set(existingList.map(uniqueKey)) : null;
+  const toPersist: T[] = [];
+
+  for (const seedItem of seedList) {
+    const existing = byId.get(seedItem.id);
+    if (!existing) {
+      if (existingKeys && uniqueKey && existingKeys.has(uniqueKey(seedItem))) {
+        continue;
+      }
+      toPersist.push(seedItem);
+      byId.set(seedItem.id, seedItem);
+      if (existingKeys && uniqueKey) existingKeys.add(uniqueKey(seedItem));
+    } else if (existing.isSeed && !existing.deletedAt && existing.updatedAt < seedItem.updatedAt) {
+      toPersist.push(seedItem);
+      byId.set(seedItem.id, seedItem);
+    }
+  }
+
+  return { toPersist, mergedAll: Array.from(byId.values()) };
+}
+
 export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { supabase, user, reportDomainSync } = usePlatform();
 
@@ -127,46 +156,37 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       getDomainRecords<KbExamSession>('exam_sessions', VALUATION_DOMAIN_ID, true),
     ]);
 
-    // Ensure missing seed records exist without resurrecting deleted or edited ones
+    // Ensure missing or upgraded seed records exist without overwriting deleted or user-edited ones
     const seed = createValuationSeedData();
-    const tIds = new Set(tAll.map((x) => x.id));
-    const tSlugs = new Set(tAll.map((x) => x.slug));
-    const missingTopics = seed.topics.filter((x) => !tIds.has(x.id) && !tSlugs.has(x.slug));
-
-    const rIds = new Set(rAll.map((x) => x.id));
-    const rCodes = new Set(rAll.map((x) => x.code));
-    const missingRefs = seed.references.filter((x) => !rIds.has(x.id) && !rCodes.has(x.code));
-
-    const lIds = new Set(lAll.map((x) => x.id));
-    const missingLessons = seed.lessons.filter((x) => !lIds.has(x.id));
-
-    const eIds = new Set(eAll.map((x) => x.id));
-    const missingExercises = seed.exercises.filter((x) => !eIds.has(x.id));
+    const topicMerge = mergeSeedRecords(tAll, seed.topics, (x) => x.slug);
+    const refMerge = mergeSeedRecords(rAll, seed.references, (x) => x.code);
+    const lessonMerge = mergeSeedRecords(lAll, seed.lessons);
+    const exerciseMerge = mergeSeedRecords(eAll, seed.exercises);
 
     if (
-      missingTopics.length > 0 ||
-      missingRefs.length > 0 ||
-      missingLessons.length > 0 ||
-      missingExercises.length > 0
+      topicMerge.toPersist.length > 0 ||
+      refMerge.toPersist.length > 0 ||
+      lessonMerge.toPersist.length > 0 ||
+      exerciseMerge.toPersist.length > 0
     ) {
       await Promise.all([
-        putDomainRecordsBulk('topics', missingTopics, { enqueueSync: false }),
-        putDomainRecordsBulk('references', missingRefs, { enqueueSync: false }),
-        putDomainRecordsBulk('lessons', missingLessons, { enqueueSync: false }),
-        putDomainRecordsBulk('exercises', missingExercises, { enqueueSync: false }),
+        putDomainRecordsBulk('topics', topicMerge.toPersist, { enqueueSync: false }),
+        putDomainRecordsBulk('references', refMerge.toPersist, { enqueueSync: false }),
+        putDomainRecordsBulk('lessons', lessonMerge.toPersist, { enqueueSync: false }),
+        putDomainRecordsBulk('exercises', exerciseMerge.toPersist, { enqueueSync: false }),
       ]);
     }
 
-    const activeTopics = [...tAll, ...missingTopics]
+    const activeTopics = topicMerge.mergedAll
       .filter((x) => !x.deletedAt && x.slug !== 'luat-chuan-muc-tiep-can')
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    const activeRefs = [...rAll, ...missingRefs]
+    const activeRefs = refMerge.mergedAll
       .filter((x) => !x.deletedAt)
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    const activeLessons = [...lAll, ...missingLessons]
+    const activeLessons = lessonMerge.mergedAll
       .filter((x) => !x.deletedAt)
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    const activeExercises = [...eAll, ...missingExercises]
+    const activeExercises = exerciseMerge.mergedAll
       .filter((x) => !x.deletedAt)
       .sort((a, b) => a.sortOrder - b.sortOrder);
 

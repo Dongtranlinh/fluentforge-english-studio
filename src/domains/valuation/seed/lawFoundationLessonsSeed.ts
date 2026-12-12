@@ -146,15 +146,15 @@ Theo Khoản 1 Điều 8 TT 31/2024, phân tích **HBU chỉ áp dụng đối v
       methodTag: '',
       title: 'Nguyên lý căn bản về Thẩm định giá: 9 Đặc trưng & 12 Nguyên tắc (Thầy Vinh)',
       summaryMd: 'Phân biệt Giá cả – Giá trị – Chi phí, 8 dạng giá trị phi thị trường và sơ đồ 12 nguyên tắc hội tụ về HABU.',
-      contentMd: `### 1. Phân biệt Giá cả – Giá trị – Chi phí
-- **Giá cả (Price):** Số tiền hình thành trong giao dịch cụ thể (mang tính lịch sử/cá biệt).
-- **Giá trị (Value):** Số tiền ước tính phản ánh công năng, quyền lợi và lợi ích tại thời điểm thẩm định (mang tính ý kiến chuyên môn khách quan).
+      contentMd: `### 1. Phân biệt Giá cả – Giá trị – Chi phí ([[nl-hinh-thanh-gia]])
+- **Giá cả (Price):** Số tiền hình thành trong giao dịch cụ thể (mang tính lịch sử/cá biệt), có thể cao hơn hoặc thấp hơn giá trị.
+- **Giá trị (Value):** Khái niệm lý luận theo từng trường phái hoặc số tiền ước tính phản ánh công năng, quyền lợi và lợi ích tại thời điểm thẩm định (mang tính ý kiến chuyên môn khách quan).
 - **Chi phí (Cost):** Tổng hao phí để mua hoặc tạo ra tài sản.
 
 ### 2. Sơ đồ 12 Nguyên tắc & 8 dạng Giá trị phi thị trường
 - Xem chi tiết phân nhóm 12 nguyên tắc (Potential – Using – Market → HABU) tại [[nl-thay-the]] và 5 cơ sở giá trị chuẩn tại [[tt30-co-so-gia-tri]].
 - **8 dạng giá trị phi thị trường phổ biến:** Tài sản chuyên dụng, thế chấp, đầu tư, bảo hiểm, tính thuế, bồi thường, thanh lý, tài sản đặc biệt.`,
-      refIds: ['nl-thay-the', 'tt30-co-so-gia-tri'],
+      refIds: ['nl-thay-the', 'nl-hinh-thanh-gia', 'tt30-co-so-gia-tri'],
       sortOrder: 1,
       isSeed: true,
       createdAt: SEED_STAMP,

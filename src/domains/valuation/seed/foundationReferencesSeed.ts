@@ -3,86 +3,7 @@ import { SEED_STAMP, VALUATION_DOMAIN_ID } from './constants';
 
 export function createFoundationReferencesSeed(): KbReference[] {
   return [
-    // NGUYÊN LÝ (principle)
-    {
-      id: 'ref-nl-thay-the',
-      domainId: VALUATION_DOMAIN_ID,
-      code: 'nl-thay-the',
-      refType: 'principle',
-      docNumber: 'Nguyên lý TĐG (Thầy Vinh)',
-      effectiveStatus: 'active',
-      symbolNotation: 'HABU',
-      title: '12 Nguyên tắc Thẩm định giá & Sử dụng tốt nhất – hiệu quả nhất (HABU)',
-      summaryMd:
-        '12 nguyên tắc chia 3 nhóm (**Tiềm năng** · **Sử dụng** · **Thị trường**) hội tụ vào **HABU** (4 tiêu chí: kỹ thuật/vật lý, pháp lý, tài chính, giá trị tối đa). Nền tảng trực tiếp của 3 cách tiếp cận.',
-      contentMd: `### Hệ thống 12 Nguyên tắc theo 3 nhóm
-1. **Nhóm POTENTIAL (Tiềm năng):** *Hữu dụng* · *Thay thế* (không trả cao hơn chi phí tạo tài sản tương đương) · *Dự kiến lợi ích tương lai*.
-2. **Nhóm USING (Sử dụng):** *Đóng góp* (giá trị bộ phận đo bằng phần đóng góp/mất đi) · *Cân bằng* · *Tuân thủ* · *Năng suất còn lại*.
-3. **Nhóm MARKET (Thị trường):** *Cung–cầu* · *Cạnh tranh* · *Phù hợp* · *Thay đổi*.
-4. **Nguyên tắc tổng hợp — HABU (Sử dụng tốt nhất và có hiệu quả nhất):** Thỏa đồng thời 4 điều kiện (hợp pháp, khả thi vật lý–kỹ thuật, khả thi tài chính, tạo giá trị cao nhất). Theo [[tt31-thu-thap-thong-tin]], phân tích HBU **chỉ bắt buộc với Bất động sản**.`,
-      relatedRefCodes: ['tt32-chi-phi', 'tt30-co-so-gia-tri', 'tt31-thu-thap-thong-tin', 'nl-hinh-thanh-gia'],
-      tags: ['nguyen-ly', 'hbu', 'nen-tang-nguyen-ly'],
-      sortOrder: 20,
-      isSeed: true,
-      createdAt: SEED_STAMP,
-      updatedAt: SEED_STAMP,
-    },
-    {
-      id: 'ref-nl-hinh-thanh-gia',
-      domainId: VALUATION_DOMAIN_ID,
-      code: 'nl-hinh-thanh-gia',
-      refType: 'principle',
-      docNumber: 'Hình thành giá cả TT (Cô Hạnh)',
-      effectiveStatus: 'active',
-      symbolNotation: 'S, D, K',
-      title: 'Lý thuyết Giá trị, Quy luật Cung–Cầu & Di chuyển vs Dịch chuyển',
-      summaryMd:
-        '3 trường phái giá trị (Cung/Lao động · Cầu/Hữu dụng biên · Tổng hợp Cung–Cầu của A. Marshall). **Giá chính hàng hóa đổi** → *di chuyển dọc đường cầu/cung*; **yếu tố ngoại sinh đổi** → *dịch chuyển cả đường*.',
-      contentMd: `### 1. Tổng hợp 3 trường phái giá trị & 5 quy luật
-- **Phía Cung (Lao động):** W. Petty, A. Smith (LĐ trung bình xã hội), D. Ricardo (điều kiện SX xấu nhất), K. Marx (thống nhất GTSD & GT, $M_n = \\frac{P\\cdot Q}{V}$).
-- **Phía Cầu (Hữu dụng biên):** J.B. Say, Trường phái Viên (C. Menger — 4 tính chất sản phẩm kinh tế).
-- **Tổng hợp (A. Marshall):** Giá cân bằng tại giao điểm Cung–Cầu + Độ co giãn $K$.
-- **5 quy luật chi phối giá cả:** Giá trị; Cạnh tranh; Cung–cầu; Lưu thông tiền tệ; Quy luật kinh tế & quản lý Nhà nước.
-
-### 2. Di chuyển dọc vs Dịch chuyển đường Cung – Cầu
-- **Di chuyển dọc (thay đổi lượng cầu/lượng cung):** Chỉ do **giá của chính hàng hóa đó** thay đổi.
-- **Dịch chuyển đường cầu (nhân tố ngoại sinh):** Thu nhập, giá hàng hóa thay thế/bổ sung, kỳ vọng, thị hiếu, quy mô thị trường.
-- **Dịch chuyển đường cung (nhân tố ngoại sinh):** Công nghệ, giá đầu vào, kỳ vọng NSX, thuế & quy định Chính phủ.`,
-      relatedRefCodes: ['nl-doc-quyen-phan-biet-gia', 'ct-gia-thanh-hoa-von', 'nl-thay-the'],
-      tags: ['nguyen-ly', 'hinh-thanh-gia', 'nen-tang-nguyen-ly'],
-      sortOrder: 21,
-      isSeed: true,
-      createdAt: SEED_STAMP,
-      updatedAt: SEED_STAMP,
-    },
-    {
-      id: 'ref-nl-doc-quyen-phan-biet-gia',
-      domainId: VALUATION_DOMAIN_ID,
-      code: 'nl-doc-quyen-phan-biet-gia',
-      refType: 'principle',
-      docNumber: 'Hình thành giá cả TT (Cô Hạnh)',
-      effectiveStatus: 'active',
-      symbolNotation: 'Cấp 1-2-3',
-      title: 'Cấu trúc thị trường độc quyền & Chiến lược phân biệt giá 3 cấp',
-      summaryMd:
-        'Phân biệt giá **Cấp 1** (theo giá sẵn lòng trả từng KH), **Cấp 2** (theo bậc sản lượng — VD điện sinh hoạt 6 bậc), **Cấp 3** (theo nhóm KH có độ co giãn cầu khác nhau: co giãn thấp → giá cao).',
-      contentMd: `### Điều kiện & Cơ chế Phân biệt giá (Price Discrimination)
-| Cấp | Tiêu chí phân biệt | Ví dụ thực tiễn (Slide Cô Hạnh) |
-| :--- | :--- | :--- |
-| **Cấp 1** | Mức sẵn lòng trả tối đa của **từng khách hàng** | Đấu giá, đàm phán dịch vụ riêng lẻ |
-| **Cấp 2** | Theo **khối lượng/bậc sản lượng** tiêu thụ | Giá bán lẻ điện sinh hoạt 6 bậc (1.678–2.927 đ/kWh) |
-| **Cấp 3** | Theo **nhóm khách hàng** tách biệt có độ co giãn $K$ khác nhau | Giá điện SX theo giờ cao/bình thường/thấp điểm; giá nước TP.HCM |
-
-> [!NOTE] Điều kiện thực hiện Phân biệt giá cấp 3: (1) Thị trường phân khúc được theo độ co giãn cầu; (2) Các phân khúc tách biệt / tiêu dùng tại chỗ, không bán sang tay được. Nhóm cầu **ít co giãn** ($K < 1$) chịu **giá cao**; nhóm **co giãn nhiều** ($K > 1$) hưởng **giá thấp**.`,
-      relatedRefCodes: ['nl-hinh-thanh-gia', 'ct-gia-thanh-hoa-von'],
-      tags: ['nguyen-ly', 'doc-quyen', 'nen-tang-nguyen-ly'],
-      sortOrder: 22,
-      isSeed: true,
-      createdAt: SEED_STAMP,
-      updatedAt: SEED_STAMP,
-    },
-
-    // CÔNG THỨC (formula)
+    // CÔNG THỨC (formula) — Các thẻ Nguyên lý (principle) đã tách sang foundationPrinciplesRefsSeed.ts
     {
       id: 'ref-ct-hao-mon-tuoi-doi',
       domainId: VALUATION_DOMAIN_ID,
@@ -103,7 +24,7 @@ export function createFoundationReferencesSeed(): KbReference[] {
 > [!WARNING] Bẫy đề thi hay gặp: Đề cho cả *Tuổi đời thực tế* và *Tuổi đời hiệu quả* — luôn dùng **Tuổi đời hiệu quả ($T_{\\text{hq}}$)** trên tử số!`,
       relatedRefCodes: ['tt32-chi-phi', 'ct-mtb-chi-phi-hao-mon'],
       tags: ['cong-thuc', 'hao-mon', 'chi-phi', 'nen-tang-toan-tai-chinh', 'bds', 'may-thiet-bi'],
-      sortOrder: 23,
+      sortOrder: 24,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -128,7 +49,7 @@ export function createFoundationReferencesSeed(): KbReference[] {
 6. **Mô hình Vốn hóa & Tăng trưởng vĩnh viễn (Gordon, $r>g$):** $V_0 = \\frac{NOI_1}{R}$ và $V_0 = \\frac{CF_1}{r - g}$.`,
       relatedRefCodes: ['ky-hieu-io-vo-re', 'tt32-thu-nhap'],
       tags: ['toan-tai-chinh', 'pv', 'annuity', 'thu-nhap', 'nen-tang-toan-tai-chinh'],
-      sortOrder: 24,
+      sortOrder: 25,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -155,7 +76,7 @@ export function createFoundationReferencesSeed(): KbReference[] {
 - **Khấu hao số dư giảm dần có điều chỉnh (TT 45/2013/TT-BTC):** Hệ số điều chỉnh $1{,}5$ ($t \\le 4$ năm) và $2{,}0$ ($t > 4$ năm); những năm cuối khi mức khấu hao theo số dư giảm dần nhỏ hơn mức chia đều giá trị còn lại thì chuyển sang khấu hao đường thẳng.`,
       relatedRefCodes: ['nl-hinh-thanh-gia', 'nl-doc-quyen-phan-biet-gia'],
       tags: ['toan-tai-chinh', 'hoa-von', 'gia-thanh', 'nen-tang-toan-tai-chinh'],
-      sortOrder: 25,
+      sortOrder: 26,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -183,7 +104,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 - **Build-up:** $R_e = R_f + R_p$.`,
       relatedRefCodes: ['tt36-tdg-doanh-nghiep', 'ky-hieu-dn-tsvh', 'ct-pv-annuity'],
       tags: ['cong-thuc', 'doanh-nghiep', 'wacc', 'fcff', 'nen-tang-toan-tai-chinh', 'ts-doanh-nghiep'],
-      sortOrder: 26,
+      sortOrder: 27,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -208,7 +129,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 - **Ràng buộc tỷ suất (TT 37):** Thường thỏa $WACC < k < IRR$.`,
       relatedRefCodes: ['cm-tsvh-so-sanh', 'ky-hieu-dn-tsvh', 'ct-pv-annuity'],
       tags: ['cong-thuc', 'tsvh', 'ban-quyen', 'nen-tang-toan-tai-chinh', 'ts-vo-hinh'],
-      sortOrder: 27,
+      sortOrder: 28,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -231,7 +152,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 - **Lưu ý loại trừ:** **KHÔNG** tính chi phí bồi thường, giải phóng mặt bằng vào $CP$.`,
       relatedRefCodes: ['tt42-tdg-bds', 'ct-pv-annuity'],
       tags: ['cong-thuc', 'bds', 'thang-du', 'nen-tang-toan-tai-chinh', 'ts-bds'],
-      sortOrder: 28,
+      sortOrder: 29,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -254,7 +175,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 4. **Hao mòn ngoại biên bằng chiết trừ:** $H_{\\text{ngoại biên}} = H_{\\text{tổng}} - (H_{\\text{vật lý}} + H_{\\text{chức năng}})$.`,
       relatedRefCodes: ['ct-hao-mon-tuoi-doi', 'tt32-chi-phi', 'tt32-thu-nhap'],
       tags: ['cong-thuc', 'may-thiet-bi', 'hao-mon', 'nen-tang-toan-tai-chinh', 'ts-may-thiet-bi'],
-      sortOrder: 29,
+      sortOrder: 30,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -281,7 +202,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 | **$R_L, R_B$** | Tỷ suất vốn hóa riêng của Đất ($Land$) và Công trình ($Building$) | $R_0 = w_L R_L + w_B R_B$ |`,
       relatedRefCodes: ['ct-pv-annuity', 'tt32-thu-nhap'],
       tags: ['ky-hieu', 'von-hoa', 'bds', 'nen-tang-toan-tai-chinh'],
-      sortOrder: 30,
+      sortOrder: 31,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
@@ -307,7 +228,7 @@ $$\\text{VCSH}_{\\text{FCFF}} = V_0(\\text{FCFF}) + \\text{TS phi HĐ} - \\text{
 | **$CAC$** | Contributory Asset Charges | Khoản đóng góp của TS phụ trợ trong PP MEEM (TT 37) |`,
       relatedRefCodes: ['ct-tdg-dn-fcff-wacc', 'ct-tdg-tsvh-thu-nhap'],
       tags: ['ky-hieu', 'doanh-nghiep', 'tsvh', 'nen-tang-toan-tai-chinh'],
-      sortOrder: 31,
+      sortOrder: 32,
       isSeed: true,
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,

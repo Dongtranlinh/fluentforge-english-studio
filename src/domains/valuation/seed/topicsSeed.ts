@@ -63,7 +63,7 @@ export function createTopicsSeed(): KbTopic[] {
       templateKind: 'reference-only',
       title: 'Tra cứu Nguyên lý, Công thức & Ký hiệu',
       description:
-        'Bảng tra cứu nhanh 12 Nguyên tắc TĐG, Nguyên lý hình thành giá cả thị trường, Công thức Toán tài chính & Ký hiệu chuẩn.',
+        'Bảng tra cứu nhanh 12 Nguyên tắc TĐG, Bản chất hình thành giá (3 hướng tiếp cận & Cung–Cầu), 5 Quy luật tác động giá thị trường, Độc quyền, Công thức & Ký hiệu chuẩn.',
       sortOrder: 1,
       isActive: true,
       isSeed: true,
@@ -79,7 +79,7 @@ export function createTopicsSeed(): KbTopic[] {
       templateKind: 'theory-practice',
       title: 'Nguyên lý & Hình thành giá cả',
       description:
-        '12 Nguyên tắc TĐG & HABU, Cơ sở giá trị thị trường/phi thị trường, Cung–Cầu, Độ co giãn, Độc quyền & Phân biệt giá.',
+        '12 Nguyên tắc TĐG & HABU; Bản chất hình thành giá (Giá cả–Giá trị, 3 hướng tiếp cận & Cung–Cầu); 5 Quy luật giá thị trường; Cấu trúc thị trường độc quyền & Phân biệt giá.',
       sortOrder: 2,
       isActive: true,
       isSeed: true,

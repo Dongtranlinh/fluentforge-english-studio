@@ -195,10 +195,28 @@ export function renderInlineMarkdown(
           const label = text.slice(i + 1, labelClose);
           const href = text.slice(labelClose + 2, urlClose).trim();
           flushPlain();
+          const isAnchorLink = href.startsWith('#');
           out.push(
-            <a key={key++} href={href} target="_blank" rel="noreferrer" className="kb-md-link">
-              {renderInlineMarkdown(label, onOpenRef)}
-            </a>
+            isAnchorLink ? (
+              <a
+                key={key++}
+                href={href}
+                className="kb-md-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  const el = document.getElementById(href.slice(1));
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+              >
+                {renderInlineMarkdown(label, onOpenRef)}
+              </a>
+            ) : (
+              <a key={key++} href={href} target="_blank" rel="noreferrer" className="kb-md-link">
+                {renderInlineMarkdown(label, onOpenRef)}
+              </a>
+            )
           );
           i = urlClose + 1;
           continue;

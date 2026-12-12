@@ -5,6 +5,7 @@ import { createAssetsExercisesSeed } from './seed/exercisesAssetsSeed';
 import { createLawFoundationExercisesSeed } from './seed/exercisesLawFoundationSeed';
 import { createExercisesNewLawsSeed } from './seed/exercisesNewLawsSeed';
 import { createFoundationNotionLessonsSeed } from './seed/foundationNotionLessonsSeed';
+import { createFoundationPrinciplesRefsSeed } from './seed/foundationPrinciplesRefsSeed';
 import { createFoundationReferencesSeed } from './seed/foundationReferencesSeed';
 import { createLawFoundationLessonsSeed } from './seed/lawFoundationLessonsSeed';
 import { createLawNewDocsLessonsSeed } from './seed/lawNewDocsLessonsSeed';
@@ -30,6 +31,7 @@ export function createValuationSeedData(): {
       ...createLawsPriceDecreesRefsSeed(),
       ...createLawsCorporateCivilRefsSeed(),
       ...createLawStandardsRefsSeed(),
+      ...createFoundationPrinciplesRefsSeed(),
       ...createFoundationReferencesSeed(),
     ],
     lessons: [

@@ -148,14 +148,14 @@ export const AssetValuationTab: React.FC = () => {
               className={subTab === 'theory' ? 'active' : ''}
               onClick={() => setSubTab('theory')}
             >
-              Lý thuyết ({lessons.filter((l) => l.topicSlug === topicSlug).length})
+              Lý thuyết &amp; Bài tập ({lessons.filter((l) => l.topicSlug === topicSlug).length + allAssetExercises.length})
             </button>
             <button
               type="button"
               className={subTab === 'exercises' ? 'active' : ''}
               onClick={() => setSubTab('exercises')}
             >
-              Bài tập ({allAssetExercises.length})
+              Lọc Bài tập ({allAssetExercises.length})
             </button>
             <button
               type="button"
@@ -249,6 +249,13 @@ export const AssetValuationTab: React.FC = () => {
           <LessonSection
             topicSlug={topicSlug}
             lessons={filteredLessons}
+            presetApproach={theoryApproach === 'all' ? 'market' : theoryApproach}
+          />
+          <ExerciseList
+            topicSlug={topicSlug}
+            exercises={allAssetExercises.filter(
+              (e) => theoryApproach === 'all' || e.approach === theoryApproach
+            )}
             presetApproach={theoryApproach === 'all' ? 'market' : theoryApproach}
           />
         </>

@@ -8,7 +8,7 @@ import { ReferenceTable } from '../shared/ReferenceTable';
 
 export const LawStandardsTab: React.FC = () => {
   const { activeTopicSlug, topics, references, lessons, exercises } = useValuation();
-  const [subView, setSubView] = useState<'theory' | 'exercises'>('theory');
+  const [viewMode, setViewMode] = useState<'combined' | 'theory' | 'exercises'>('combined');
   const [lawTypeFilter, setLawTypeFilter] = useState<KbRefType | 'all'>('all');
 
   const currentTopic = topics.find((t) => t.slug === activeTopicSlug);
@@ -75,22 +75,29 @@ export const LawStandardsTab: React.FC = () => {
           <div className="segmented">
             <button
               type="button"
-              className={subView === 'theory' ? 'active' : ''}
-              onClick={() => setSubView('theory')}
+              className={viewMode === 'combined' ? 'active' : ''}
+              onClick={() => setViewMode('combined')}
             >
-              Lý thuyết ({linkedRefs.length + topicLessons.length})
+              Lý thuyết + Bài tập
             </button>
             <button
               type="button"
-              className={subView === 'exercises' ? 'active' : ''}
-              onClick={() => setSubView('exercises')}
+              className={viewMode === 'theory' ? 'active' : ''}
+              onClick={() => setViewMode('theory')}
             >
-              Bài tập ({topicExercises.length})
+              Chỉ Lý thuyết ({linkedRefs.length + topicLessons.length})
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'exercises' ? 'active' : ''}
+              onClick={() => setViewMode('exercises')}
+            >
+              Chỉ Bài tập ({topicExercises.length})
             </button>
           </div>
         </div>
 
-        {subView === 'theory' && activeTopicSlug === 'luat-hanh-nghe' && (
+        {viewMode !== 'exercises' && activeTopicSlug === 'luat-hanh-nghe' && (
           <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.35rem' }}>
             {(
               [
@@ -114,7 +121,7 @@ export const LawStandardsTab: React.FC = () => {
         )}
       </div>
 
-      {subView === 'theory' ? (
+      {(viewMode === 'combined' || viewMode === 'theory') && (
         <>
           <LinkedReferenceStrip
             title="Văn bản Luật, Nghị định, Thông tư & Chuẩn mực TĐG"
@@ -126,7 +133,9 @@ export const LawStandardsTab: React.FC = () => {
           />
           <LessonSection topicSlug={currentTopic.slug} lessons={topicLessons} />
         </>
-      ) : (
+      )}
+
+      {(viewMode === 'combined' || viewMode === 'exercises') && (
         <ExerciseList topicSlug={currentTopic.slug} exercises={topicExercises} />
       )}
     </div>

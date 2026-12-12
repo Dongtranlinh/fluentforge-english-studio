@@ -160,51 +160,6 @@ Theo Khoản 1 Điều 8 TT 31/2024, phân tích **HBU chỉ áp dụng đối v
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
     },
-    {
-      id: 'val-les-nl-cung-cau',
-      domainId: VALUATION_DOMAIN_ID,
-      topicSlug: 'nen-tang-nguyen-ly',
-      approach: 'market',
-      methodTag: '',
-      title: 'Nguyên lý hình thành giá cả: Cung–Cầu, Độ co giãn & Tình huống thực tiễn (Cô Hạnh)',
-      summaryMd: 'Bản chất kinh tế của giá cả, di chuyển vs dịch chuyển đường cung–cầu và ứng dụng giải thích biến động giá thị trường.',
-      contentMd: `### 1. Di chuyển dọc vs Dịch chuyển đường Cung – Cầu ([[nl-hinh-thanh-gia]])
-- Giá của chính hàng hóa thay đổi chỉ tạo **di chuyển dọc** trên đường cầu/cung (thay đổi lượng cầu/lượng cung).
-- Nhân tố ngoại sinh (thu nhập, giá hàng liên quan, thị hiếu, công nghệ, giá đầu vào, thuế) làm **dịch chuyển cả đường**.
-
-### 2. Tình huống ôn tập kinh điển trong giáo trình Cô Hạnh
-- **Giá cước vận tải dịp Tết Nguyên đán tăng:** Nhu cầu đi lại tăng mạnh đẩy đường cầu **dịch chuyển sang phải** tại thời điểm cung phương tiện cứng nhắc ngắn hạn → giá cân bằng tăng vọt. Giải pháp nhân văn, hiệu quả là **tăng cung** (tăng chuyến, điều tiết xe) thay vì kìm cầu.
-- **Nghịch lý "Được mùa mất giá" ở nông dân:** Cầu nông sản thường **ít co giãn** ($K < 1$); khi cung tăng mạnh (trúng mùa), giá giảm sâu hơn tỷ lệ tăng sản lượng khiến tổng doanh thu $TR = P \\times Q$ giảm.`,
-      refIds: ['nl-hinh-thanh-gia', 'ct-gia-thanh-hoa-von'],
-      sortOrder: 2,
-      isSeed: true,
-      createdAt: SEED_STAMP,
-      updatedAt: SEED_STAMP,
-    },
-    {
-      id: 'val-les-nl-doc-quyen',
-      domainId: VALUATION_DOMAIN_ID,
-      topicSlug: 'nen-tang-nguyen-ly',
-      approach: 'general',
-      methodTag: '',
-      title: 'Thị trường Độc quyền, Phân biệt giá 3 cấp & Chi phí – Giá thành (Cô Hạnh)',
-      summaryMd: 'Phân loại cấu trúc thị trường, 3 cấp phân biệt giá và phân biệt Chi phí sản xuất vs Giá thành sản phẩm.',
-      contentMd: `### 1. Cấu trúc thị trường & Chiến lược Phân biệt giá ([[nl-doc-quyen-phan-biet-gia]])
-- **Độc quyền hoàn toàn** (bán/mua), **Độc quyền nhóm** (liên kết/dẫn đạo giá/phân biệt giá), **Cạnh tranh độc quyền**.
-- Khi phân biệt giá cấp 3: khúc thị trường có cầu **ít co giãn** chịu giá cao, khúc **co giãn nhiều** có giá thấp.
-
-### 2. Phân biệt Chi phí sản xuất & Giá thành sản phẩm ([[ct-gia-thanh-hoa-von]])
-| Tiêu chí | Chi phí sản xuất trong kỳ | Giá thành sản phẩm |
-| :--- | :--- | :--- |
-| **Phạm vi** | Phát sinh trong **một kỳ** thời gian (cả bán hàng, QLDN nếu xét tổng CP). | Chỉ tính **chi phí SX** gắn với **khối lượng SP hoàn thành**. |
-| **Lượng** | Không tính SP dở dang đầu kỳ/cuối kỳ. | $\\text{SPDD đầu kỳ} + \\text{CP SX trong kỳ} - \\text{SPDD cuối kỳ}$. |
-| **Căn cứ định giá** | **Chi phí kinh tế** = Chi phí kế toán + Chi phí cơ hội. | **Giá thành định mức** (mức hao phí chung ngành) dùng làm căn cứ định giá bán. |`,
-      refIds: ['nl-doc-quyen-phan-biet-gia', 'ct-gia-thanh-hoa-von'],
-      sortOrder: 3,
-      isSeed: true,
-      createdAt: SEED_STAMP,
-      updatedAt: SEED_STAMP,
-    },
 
     // TAB 2: NỀN TẢNG TOÁN TÀI CHÍNH (nen-tang-toan-tai-chinh)
     {
@@ -235,18 +190,31 @@ $$PV_{\\text{đầu kỳ}} = PMT \\times \\frac{1 - (1+r)^{-n}}{r} \\times (1+r)
       topicSlug: 'nen-tang-toan-tai-chinh',
       approach: 'cost',
       methodTag: 'chi-phi-hao-mon',
-      title: 'Định giá cộng lãi, Điểm hòa vốn (BEP) & Khấu hao nhanh TT 45/2013 (Cô Hạnh)',
-      summaryMd: 'Phân biệt tỷ suất lãi trên giá thành vs giá bán, xác định sản lượng hòa vốn và khấu hao số dư giảm dần có điều chỉnh.',
-      contentMd: `### 1. Hai công thức Định giá cộng lãi dễ nhầm lẫn ([[ct-gia-thanh-hoa-von]])
+      title: 'Quy trình & Phương pháp định giá DN, Điểm hòa vốn (BEP) & Khấu hao (TT 45/2024 & 45/2013)',
+      summaryMd:
+        'Quy trình 6 bước định giá của doanh nghiệp, so sánh 3 phương pháp (Chi phí – Cạnh tranh – Khách hàng), phân biệt Chi phí vs Giá thành, công thức BEP và dẫn chiếu TT 45/2024/TT-BTC.',
+      contentMd: `### 1. Quy trình 6 bước & So sánh 3 Phương pháp định giá của Doanh nghiệp
+![Quy trình 6 bước định giá của doanh nghiệp](./study-media/htg/quy-trinh-dinh-gia-dn.png)
+
+| Tiêu chí | Định giá trên cơ sở Chi phí | Định giá trên cơ sở Cạnh tranh | Định giá trên cơ sở Khách hàng |
+| :--- | :--- | :--- | :--- |
+| **Bản chất** | Từ phía **Cung** (nội bộ DN ra thị trường). | Từ phía **Thị trường** (đối thủ cạnh tranh). | Từ phía **Cầu** (nhận thức giá trị người mua). |
+| **Nền tảng lý thuyết** | Giá trị – Lao động (A. Smith, K. Marx: $c+v+m$). | Quy luật Cạnh tranh. | Ích lợi biên / Hữu dụng biên (C. Menger). |
+| **Kỹ thuật chủ yếu** | Cộng lãi vào giá thành; Lợi nhuận mục tiêu; Điểm hòa vốn ($Q_{\\text{BEP}}$). | So sánh điều chỉnh; Giá thấp hơn ($|K|>1$), cao hơn ($|K|<1$), dẫn đạo giá, đấu thầu. | Thu hút khách hàng; Tăng SL bán; Định giá gộp (*Bundling*); Phân biệt giá cấp 1–2–3. |
+
+- **Phân biệt Chi phí vs Giá thành:** Chi phí phát sinh trong **một kỳ** (chi phí kinh tế = chi phí kế toán + chi phí cơ hội); Giá thành gắn với **sản phẩm hoàn thành** ($\\text{SPDD đầu kỳ} + \\text{CP SX} - \\text{SPDD cuối kỳ}$), trong đó **giá thành định mức** (mức chung ngành) dùng làm căn cứ định giá bán.
+- **Dẫn chiếu pháp lý Nhà nước định giá:** Tham khảo **Thông tư 45/2024/TT-BTC** (hiệu lực 01/07/2024 — Phương pháp định giá chung hàng hóa, dịch vụ do Nhà nước định giá): **Điều 5–12** (Phương pháp Chi phí) và **Điều 13–15** (Phương pháp So sánh), liên thông với [[luat-gia-2023-quan-ly-gia]].
+
+### 2. Hai công thức Định giá cộng lãi dễ nhầm lẫn ([[ct-gia-thanh-hoa-von]])
 - **Lãi tính trên giá thành ($t_{\\text{GT}}$):** $P = GT \\times (1 + t_{\\text{GT}})$.
 - **Lãi tính trên giá bán ($t_{\\text{bán}}$):** $P = \\frac{GT}{1 - t_{\\text{bán}}}$. *(Chú ý: cùng 1 mức $t$, tính trên giá bán cho giá $P$ cao hơn)*.
 
-### 2. Sản lượng hòa vốn & Khấu hao theo Phụ lục II TT 45/2013/TT-BTC
+### 3. Sản lượng hòa vốn & Khấu hao theo Phụ lục II TT 45/2013/TT-BTC
 - $Q_{\\text{hòa vốn}} = \\frac{FC}{P - AVC}$ và $Q_{\\text{mục tiêu}} = \\frac{FC + t \\cdot V}{P - AVC}$.
 - **Khấu hao số dư giảm dần có điều chỉnh:**
   - Tỷ lệ khấu hao nhanh $= \\frac{1}{\\text{Thời gian trích KH}} \\times \\text{Hệ số điều chỉnh}$ ($1{,}5$ nếu $t \\le 4$ năm; $2{,}0$ nếu $t > 4$ năm).
   - Năm nào mức khấu hao theo số dư giảm dần **nhỏ hơn** $\\frac{\\text{Giá trị còn lại}}{\\text{Số năm còn lại}}$ thì chuyển sang chia đều giá trị còn lại cho các năm cuối.`,
-      refIds: ['ct-gia-thanh-hoa-von', 'ct-hao-mon-tuoi-doi'],
+      refIds: ['ct-gia-thanh-hoa-von', 'ct-hao-mon-tuoi-doi', 'luat-gia-2023-quan-ly-gia'],
       sortOrder: 2,
       isSeed: true,
       createdAt: SEED_STAMP,

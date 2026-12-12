@@ -299,5 +299,61 @@ $$PV = 500 + \\frac{1.500}{(1 + 0{,}09)^1} = 500 + 1.376{,}15 = 1.876{,}15 \\tex
       createdAt: SEED_STAMP,
       updatedAt: SEED_STAMP,
     },
+    {
+      id: 'val-ex-nl-co-gian-k',
+      domainId: VALUATION_DOMAIN_ID,
+      topicSlug: 'nen-tang-nguyen-ly',
+      type: 'mcq',
+      approach: 'market',
+      methodTag: '',
+      difficulty: 1,
+      sourceLabel: 'Bài kiểm tra nhanh — Độ co giãn cầu (Notion)',
+      questionMd:
+        'Một cửa hàng tăng giá sản phẩm lên $20\\%$, kết quả lượng cầu giảm $5\\%$. Độ co giãn $|K|$ và tính chất cầu của sản phẩm này là gì?',
+      options: {
+        A: '$|K| = 4{,}0$ — Cầu co giãn nhiều',
+        B: '$|K| = 1{,}0$ — Cầu co giãn đơn vị',
+        C: '$|K| = 0{,}25$ — Cầu ít co giãn',
+        D: '$|K| = 0$ — Cầu hoàn toàn không co giãn',
+      },
+      correctAnswer: 'C',
+      solutionMd: `Áp dụng công thức độ co giãn cầu theo giá ([[nl-hinh-thanh-gia]]):
+$$|K| = \\left|\\frac{-5\\%}{20\\%}\\right| = 0{,}25 < 1$$
+Vì $|K| < 1$ nên đây là **cầu ít co giãn** (lượng cầu phản ứng yếu hơn mức biến động giá).`,
+      refIds: ['nl-hinh-thanh-gia'],
+      interactivePayload: null,
+      sortOrder: 8,
+      isSeed: true,
+      createdAt: SEED_STAMP,
+      updatedAt: SEED_STAMP,
+    },
+    {
+      id: 'val-ex-nl-gia-dat-phap-ly',
+      domainId: VALUATION_DOMAIN_ID,
+      topicSlug: 'nen-tang-nguyen-ly',
+      type: 'mcq',
+      approach: 'general',
+      methodTag: '',
+      difficulty: 2,
+      sourceLabel: 'Chuẩn hóa Chỉ tiêu giá & Luật Đất đai 2024 / Luật Giá 2023',
+      questionMd:
+        'Khi đối chiếu các chỉ tiêu giá trong quản lý Nhà nước tại Việt Nam theo **Luật Giá 2023**, **Thông tư 42/2024/TT-BTC** và **Luật Đất đai 2024**, nhận định nào sau đây là **CHÍNH XÁC**?',
+      options: {
+        A: 'Định giá đất của Nhà nước thực hiện theo TT 42/2024/TT-BTC và dựa trên Khung giá đất của Chính phủ ban hành 5 năm/lần',
+        B: 'Định giá đất thực hiện theo pháp luật về đất đai (ưu tiên luật chuyên ngành theo K4 Đ3 Luật Giá 2023, không thuộc phạm vi TT 42/2024); Luật Đất đai 2024 đã bãi bỏ Khung giá đất để chuyển sang Bảng giá đất hằng năm từ 01/01/2026',
+        C: 'Thông tư 42/2024/TT-BTC quy định bắt buộc áp dụng hệ số K để lập bảng giá đất cấp tỉnh',
+        D: 'Giá đất cụ thể chỉ do Bộ Tài chính ban hành thống nhất trên toàn quốc',
+      },
+      correctAnswer: 'B',
+      solutionMd: `Theo Khoản 4 Điều 3 [[luat-gia-2023-quan-ly-gia]], Điều 1 [[tt42-tdg-bds]] và Luật Đất đai 2024:
+- Định giá đất theo pháp luật về đất đai được ưu tiên áp dụng theo luật chuyên ngành và bị **loại trừ khỏi phạm vi điều chỉnh của TT 42/2024/TT-BTC**.
+- Luật Đất đai 2024 đã **bãi bỏ Khung giá đất** của Chính phủ, thay bằng **Bảng giá đất do UBND cấp tỉnh ban hành định kỳ hằng năm** (áp dụng từ 01/01/2026) sát mặt bằng thị trường.`,
+      refIds: ['luat-gia-2023-quan-ly-gia', 'tt42-tdg-bds'],
+      interactivePayload: null,
+      sortOrder: 9,
+      isSeed: true,
+      createdAt: SEED_STAMP,
+      updatedAt: SEED_STAMP,
+    },
   ];
 }

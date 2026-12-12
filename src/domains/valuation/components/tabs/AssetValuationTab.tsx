@@ -4,6 +4,7 @@ import { useValuation } from '../../ValuationContext';
 import { ModelRegistrySlot } from '../models/ModelRegistrySlot';
 import { ExerciseList } from '../shared/ExerciseList';
 import { LessonSection } from '../shared/LessonSection';
+import { LinkedReferenceStrip } from '../shared/LinkedReferenceStrip';
 
 type AssetSubTab = 'theory' | 'exercises' | 'model';
 
@@ -16,7 +17,7 @@ const APPROACH_FILTERS: Array<{ id: KbValuationApproach | 'all'; label: string }
 ];
 
 export const AssetValuationTab: React.FC = () => {
-  const { activeTopicSlug, topics, lessons, exercises } = useValuation();
+  const { activeTopicSlug, topics, references, lessons, exercises } = useValuation();
 
   const [subTab, setSubTab] = useState<AssetSubTab>('theory');
   const [theoryApproach, setTheoryApproach] = useState<KbValuationApproach | 'all'>('all');
@@ -43,6 +44,23 @@ export const AssetValuationTab: React.FC = () => {
     () => exercises.filter((e) => e.topicSlug === topicSlug),
     [exercises, topicSlug]
   );
+
+  const linkedAssetRefs = useMemo(() => {
+    const assetTag = assetTopic?.assetType ?? '';
+    const citedCodes = new Set<string>();
+    for (const l of lessons) {
+      if (l.topicSlug === topicSlug) l.refIds.forEach((c) => citedCodes.add(c));
+    }
+    for (const ex of allAssetExercises) {
+      ex.refIds.forEach((c) => citedCodes.add(c));
+    }
+    return references.filter(
+      (r) =>
+        citedCodes.has(r.code) ||
+        r.tags.includes(topicSlug) ||
+        (assetTag && r.tags.includes(assetTag))
+    );
+  }, [references, lessons, allAssetExercises, topicSlug, assetTopic?.assetType]);
 
   const filteredExercises = useMemo(() => {
     return allAssetExercises.filter((e) => {
@@ -161,11 +179,21 @@ export const AssetValuationTab: React.FC = () => {
       </div>
 
       {subTab === 'theory' && (
-        <LessonSection
-          topicSlug={topicSlug}
-          lessons={filteredLessons}
-          presetApproach={theoryApproach === 'all' ? 'market' : theoryApproach}
-        />
+        <>
+          <LinkedReferenceStrip
+            title={`Căn cứ pháp lý & Công thức áp dụng cho ${assetTopic.title}`}
+            references={linkedAssetRefs}
+            presetGroup="law"
+            presetRefType="standard"
+            presetTags={[topicSlug, ...(assetTopic.assetType ? [assetTopic.assetType] : [])]}
+            addButtonLabel="+ Add Căn cứ / Công thức"
+          />
+          <LessonSection
+            topicSlug={topicSlug}
+            lessons={filteredLessons}
+            presetApproach={theoryApproach === 'all' ? 'market' : theoryApproach}
+          />
+        </>
       )}
 
       {subTab === 'exercises' && (

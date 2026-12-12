@@ -28,7 +28,14 @@ import {
 } from './taxonomySeed';
 
 export type CrudEditorTarget =
-  | { kind: 'reference'; item?: KbReference; presetCode?: string; presetGroup?: 'law' | 'foundation' }
+  | {
+      kind: 'reference';
+      item?: KbReference;
+      presetCode?: string;
+      presetGroup?: 'law' | 'foundation';
+      presetRefType?: KbReference['refType'];
+      presetTags?: string[];
+    }
   | { kind: 'lesson'; item?: KbLesson; presetTopicSlug: string; presetApproach?: KbValuationApproach }
   | { kind: 'exercise'; item?: KbExercise; presetTopicSlug: string; presetApproach?: KbValuationApproach };
 

@@ -36,7 +36,9 @@ export const InlineCrudModal: React.FC<{
   );
   const [refType, setRefType] = useState<KbRefType>(
     initRef?.refType ??
-      (target.kind === 'reference' && target.presetGroup === 'foundation' ? 'formula' : 'circular')
+      (target.kind === 'reference'
+        ? target.presetRefType ?? (target.presetGroup === 'foundation' ? 'formula' : 'circular')
+        : 'circular')
   );
   const [docNumber, setDocNumber] = useState(initRef?.docNumber ?? '');
   const [symbolNotation, setSymbolNotation] = useState(initRef?.symbolNotation ?? '');
@@ -44,7 +46,9 @@ export const InlineCrudModal: React.FC<{
   const [refSummaryMd, setRefSummaryMd] = useState(initRef?.summaryMd ?? '');
   const [refContentMd, setRefContentMd] = useState(initRef?.contentMd ?? '');
   const [relatedCodes, setRelatedCodes] = useState<string[]>(initRef?.relatedRefCodes ?? []);
-  const [tagsRaw, setTagsRaw] = useState((initRef?.tags ?? []).join(', '));
+  const [tagsRaw, setTagsRaw] = useState(
+    (initRef?.tags ?? (target.kind === 'reference' ? target.presetTags ?? [] : [])).join(', ')
+  );
 
   // Lesson & Exercise shared state
   const initLesson = target.kind === 'lesson' ? target.item : undefined;

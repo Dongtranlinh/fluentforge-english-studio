@@ -95,6 +95,7 @@ const ValuationShellInner: React.FC = () => {
     fullDocEntry,
     openFullLegalDoc,
     closeFullLegalDoc,
+    setSidebarNavHost,
     isSearchOpen,
     setIsSearchOpen,
     isImportOpen,
@@ -305,6 +306,11 @@ const ValuationShellInner: React.FC = () => {
                 </button>
               );
             })}
+            <div
+              id="val-sidebar-nav-slot"
+              ref={setSidebarNavHost}
+              className="val-sidebar-nav-slot"
+            />
           </aside>
         )}
 

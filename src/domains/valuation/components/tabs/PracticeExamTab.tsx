@@ -1,8 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Award, BookOpen, CheckSquare } from 'lucide-react';
+import { normalizeViSearch } from '../../../../engines/knowledge/searchIndex';
 import { useValuation } from '../../ValuationContext';
 import { ExerciseList } from '../shared/ExerciseList';
 import { MockExamRunner } from '../shared/MockExamRunner';
+import { buildStandardSectionsNav, matchesSearchExercise } from '../shared/navHelpers';
+import { SectionOverviewMap } from '../shared/SectionOverviewMap';
+import { jumpToAnchor, SideNavPortal } from '../shared/SideNavPortal';
 
 export const PracticeExamTab: React.FC = () => {
   const {
@@ -18,6 +22,9 @@ export const PracticeExamTab: React.FC = () => {
 
   const [mistakeFilter, setMistakeFilter] = useState<'all' | 'auto-wrong' | 'manual-marked'>('all');
   const [topicFilter, setTopicFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const normQ = useMemo(() => normalizeViSearch(searchQuery), [searchQuery]);
 
   const mistakeExercises = useMemo(() => {
     return exercises.filter((ex) => {
@@ -28,9 +35,9 @@ export const PracticeExamTab: React.FC = () => {
       if (mistakeFilter === 'auto-wrong' && !p.isWrong) return false;
       if (mistakeFilter === 'manual-marked' && !p.isMarked) return false;
       if (topicFilter !== 'all' && ex.topicSlug !== topicFilter) return false;
-      return true;
+      return matchesSearchExercise(ex, normQ);
     });
-  }, [exercises, progressMap, mistakeFilter, topicFilter]);
+  }, [exercises, progressMap, mistakeFilter, topicFilter, normQ]);
 
   const totalMistakesCount = useMemo(
     () =>
@@ -51,12 +58,78 @@ export const PracticeExamTab: React.FC = () => {
     [examSessions]
   );
 
+  const { mapRows, navGroups } = useMemo(
+    () =>
+      buildStandardSectionsNav({
+        refs: [],
+        lessons: [],
+        exercises: mistakeExercises,
+        showTheory: false,
+        showExercises: true,
+        refGroupLabel: '',
+      }),
+    [mistakeExercises]
+  );
+
   if (activeTopicSlug === 'on-luyen-phong-thi') {
     return <MockExamRunner />;
   }
 
+  const sideControls = (
+    <>
+      <div className="val-side-section-label">Lọc Sổ tay lỗi sai</div>
+      <div className="val-side-pill-grid">
+        <button
+          type="button"
+          className={`val-side-pill ${mistakeFilter === 'all' ? 'active' : ''}`}
+          onClick={() => setMistakeFilter('all')}
+        >
+          Tất cả ({totalMistakesCount})
+        </button>
+        <button
+          type="button"
+          className={`val-side-pill ${mistakeFilter === 'auto-wrong' ? 'active' : ''}`}
+          onClick={() => setMistakeFilter('auto-wrong')}
+        >
+          MCQ làm sai
+        </button>
+        <button
+          type="button"
+          className={`val-side-pill ${mistakeFilter === 'manual-marked' ? 'active' : ''}`}
+          onClick={() => setMistakeFilter('manual-marked')}
+        >
+          Đã ghim thủ công
+        </button>
+      </div>
+
+      <select
+        value={topicFilter}
+        onChange={(e) => setTopicFilter(e.target.value)}
+        style={{ width: '100%', padding: '0.38rem 0.55rem', fontSize: '0.78rem' }}
+      >
+        <option value="all">Mọi chuyên đề</option>
+        {topics
+          .filter((t) => t.templateKind !== 'reference-only' && t.templateKind !== 'exam-hub')
+          .map((t) => (
+            <option key={t.slug} value={t.slug}>
+              {t.title}
+            </option>
+          ))}
+      </select>
+    </>
+  );
+
   return (
     <div className="stack-md">
+      <SideNavPortal
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Tìm câu trong sổ tay..."
+        controls={sideControls}
+        groups={navGroups}
+        onSelectAnchor={jumpToAnchor}
+      />
+
       {/* 4 Summary Metrics */}
       <div
         style={{
@@ -112,58 +185,20 @@ export const PracticeExamTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Sổ tay lỗi sai Filter Bar */}
-      <div className="card stack-sm" style={{ padding: '1.1rem 1.25rem' }}>
-        <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.6rem' }}>
-          <div>
-            <h3>Sổ tay lỗi sai &amp; Bài tập đánh dấu cần ôn</h3>
-            <p className="small-text muted-text">
-              Trắc nghiệm làm sai tự động thêm vào đây và tự gỡ khi bạn kiểm tra lại đúng; bài Tự luận quản lý qua nút "Đánh dấu cần ôn".
-            </p>
-          </div>
-
-          <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
-            <div className="segmented">
-              <button
-                type="button"
-                className={mistakeFilter === 'all' ? 'active' : ''}
-                onClick={() => setMistakeFilter('all')}
-              >
-                Tất cả ({totalMistakesCount})
-              </button>
-              <button
-                type="button"
-                className={mistakeFilter === 'auto-wrong' ? 'active' : ''}
-                onClick={() => setMistakeFilter('auto-wrong')}
-              >
-                MCQ làm sai
-              </button>
-              <button
-                type="button"
-                className={mistakeFilter === 'manual-marked' ? 'active' : ''}
-                onClick={() => setMistakeFilter('manual-marked')}
-              >
-                Đã ghim thủ công
-              </button>
-            </div>
-
-            <select
-              value={topicFilter}
-              onChange={(e) => setTopicFilter(e.target.value)}
-              style={{ width: 'auto', padding: '0.38rem 0.65rem', fontSize: '0.82rem' }}
-            >
-              <option value="all">Mọi chuyên đề</option>
-              {topics
-                .filter((t) => t.templateKind !== 'reference-only' && t.templateKind !== 'exam-hub')
-                .map((t) => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.title}
-                  </option>
-                ))}
-            </select>
-          </div>
-        </div>
+      <div className="card stack-xs" style={{ padding: '1rem 1.25rem' }}>
+        <h3>Sổ tay lỗi sai &amp; Bài tập đánh dấu cần ôn</h3>
+        <p className="small-text muted-text">
+          Trắc nghiệm làm sai tự động thêm vào đây và tự gỡ khi bạn kiểm tra lại đúng; bài Tự luận quản lý qua nút "Đánh dấu cần ôn".
+        </p>
       </div>
+
+      {mistakeExercises.length > 0 && (
+        <SectionOverviewMap
+          title="Bản đồ các câu cần ôn"
+          rows={mapRows}
+          onJump={jumpToAnchor}
+        />
+      )}
 
       {mistakeExercises.length === 0 ? (
         <div className="card" style={{ padding: '2.2rem', textAlign: 'center' }}>

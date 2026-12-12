@@ -13,6 +13,7 @@ const APPROACH_BADGE: Record<KbValuationApproach, string> = {
 };
 
 interface LessonSectionProps {
+  sectionId?: string;
   topicSlug: string;
   lessons: KbLesson[];
   presetApproach?: KbValuationApproach;
@@ -20,6 +21,7 @@ interface LessonSectionProps {
 }
 
 export const LessonSection: React.FC<LessonSectionProps> = ({
+  sectionId = 'sec-lessons',
   topicSlug,
   lessons,
   presetApproach = 'general',
@@ -28,7 +30,7 @@ export const LessonSection: React.FC<LessonSectionProps> = ({
   const { openQuickRef, openCrudEditor, deleteLesson } = useValuation();
 
   return (
-    <div className="stack-md">
+    <section id={sectionId} className="stack-md val-nav-anchor">
       <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
         <strong className="small-text muted-text">
           Lý thuyết chuyên đề ({lessons.length} bài)
@@ -62,7 +64,7 @@ export const LessonSection: React.FC<LessonSectionProps> = ({
             subtitle={APPROACH_BADGE[lesson.approach]}
           >
             {({ expandButton }) => (
-              <article className="card stack-md" style={{ padding: '1.25rem' }}>
+              <article id={`lesson-card-${lesson.id}`} className="card stack-md val-nav-anchor" style={{ padding: '1.25rem' }}>
                 <div className="toolbar-row" style={{ alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <div className="stack-xs" style={{ flex: 1, minWidth: '220px' }}>
                     <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.35rem' }}>
@@ -142,6 +144,6 @@ export const LessonSection: React.FC<LessonSectionProps> = ({
           </FocusExpandBox>
         ))
       )}
-    </div>
+    </section>
   );
 };

@@ -66,15 +66,25 @@ const LATEX_SYMBOLS: Record<string, string> = {
   ' ': ' ',
   '%': '%',
   '$': '$',
+  '&': '&',
   '_': '_',
   '{': '{',
   '}': '}',
 };
 
+function unescapeLatexText(raw: string): string {
+  return raw
+    .replace(/\\([%&$_\{\}])/g, '$1')
+    .replace(/\\,/g, '\u2009')
+    .replace(/\\;/g, '\u2004')
+    .replace(/\\:/g, '\u2005')
+    .replace(/\\ /g, ' ');
+}
+
 type MathNode =
   | { kind: 'text'; value: string; roman?: boolean; bold?: boolean }
   | { kind: 'sym'; value: string }
-  | { kind: 'group'; children: MathNode[] }
+  | { kind: 'group'; children: MathNode[]; bold?: boolean }
   | { kind: 'frac'; num: MathNode; den: MathNode }
   | { kind: 'sqrt'; degree?: MathNode; body: MathNode }
   | { kind: 'bigop'; op: string; sub?: MathNode; sup?: MathNode }
@@ -186,7 +196,7 @@ function parseSingleAtom(src: string, startIdx: number): { node: MathNode | null
       const cur = skipSpaces(src, cmdEnd);
       const grp = readBalancedGroup(src, cur, '{', '}');
       return {
-        node: { kind: 'text', value: grp.content, roman: true },
+        node: { kind: 'text', value: unescapeLatexText(grp.content), roman: true },
         nextIdx: grp.nextIdx,
       };
     }
@@ -195,7 +205,7 @@ function parseSingleAtom(src: string, startIdx: number): { node: MathNode | null
       const cur = skipSpaces(src, cmdEnd);
       const grp = readBalancedGroup(src, cur, '{', '}');
       return {
-        node: { kind: 'text', value: grp.content, roman: true, bold: true },
+        node: { kind: 'group', bold: true, children: parseLatexNodes(grp.content) },
         nextIdx: grp.nextIdx,
       };
     }
@@ -323,7 +333,11 @@ function renderNode(node: MathNode, key: number, displayMode: boolean): React.Re
       ) : null;
     case 'group':
       return (
-        <span key={key} className="kb-math-grp">
+        <span
+          key={key}
+          className="kb-math-grp"
+          style={node.bold ? { fontWeight: 700 } : undefined}
+        >
           {node.children.map((c, idx) => renderNode(c, idx, displayMode))}
         </span>
       );

@@ -64,6 +64,8 @@ interface ValuationContextValue {
   fullDocEntry: LegalFullTextEntry | null;
   openFullLegalDoc: (ref: Pick<KbReference, 'refType' | 'docNumber' | 'code'>) => void;
   closeFullLegalDoc: () => void;
+  sidebarNavHost: HTMLElement | null;
+  setSidebarNavHost: (el: HTMLElement | null) => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (open: boolean) => void;
   isImportOpen: boolean;
@@ -145,6 +147,7 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }>({ isOpen: false, codes: [] });
   const [crudTarget, setCrudTarget] = useState<CrudEditorTarget | null>(null);
   const [fullDocEntry, setFullDocEntry] = useState<LegalFullTextEntry | null>(null);
+  const [sidebarNavHost, setSidebarNavHost] = useState<HTMLElement | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -778,6 +781,8 @@ export const ValuationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     fullDocEntry,
     openFullLegalDoc,
     closeFullLegalDoc,
+    sidebarNavHost,
+    setSidebarNavHost,
     isSearchOpen,
     setIsSearchOpen,
     isImportOpen,

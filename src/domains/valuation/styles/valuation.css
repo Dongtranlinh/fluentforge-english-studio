@@ -92,19 +92,19 @@
 }
 
 .val-sidebar {
-  width: 256px;
+  width: 292px;
   flex-shrink: 0;
   background: var(--rail-bg);
   border: 1px solid var(--rail-border);
   border-radius: 18px;
-  padding: 1rem 0.8rem;
+  padding: 0.9rem 0.78rem;
   position: sticky;
-  top: 72px;
-  max-height: calc(100vh - 88px);
+  top: 70px;
+  max-height: calc(100vh - 84px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 
 .val-side-item {
@@ -326,6 +326,10 @@
   font-family: 'Cambria Math', 'STIX Two Math', 'Newsreader', 'Times New Roman', serif;
   font-size: 1.04em;
   line-height: 1.35;
+}
+
+.kb-math-inline {
+  padding: 0 0.08em;
 }
 
 .kb-math-display {
@@ -828,5 +832,289 @@
 
   .val-fulldoc-body {
     padding: 0.9rem 1rem;
+  }
+}
+
+/* ============================================================================
+   Sticky Side Navigator, Hierarchical TOC & Overview Map Table
+   ============================================================================ */
+
+.val-nav-anchor {
+  scroll-margin-top: 78px;
+}
+
+.val-sidebar-nav-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.val-side-search {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.val-side-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+
+.val-side-search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--text);
+  width: 100%;
+  min-width: 0;
+}
+
+.val-side-search-kbd {
+  font-size: 0.7rem;
+  padding: 0.06rem 0.34rem;
+  border-radius: 5px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.val-side-section-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0.15rem 0.25rem 0.05rem;
+}
+
+.val-side-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.val-side-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.val-side-pill {
+  padding: 0.3rem 0.56rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.val-side-pill:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.val-side-pill.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--secondary-border);
+  font-weight: 700;
+}
+
+.val-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.val-toc-group-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.38rem 0.52rem;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--rail-text-strong, var(--text));
+  font-size: 0.81rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.32;
+}
+
+.val-toc-group-btn:hover {
+  background: var(--rail-hover-bg, var(--surface-subtle));
+}
+
+.val-toc-group-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.val-toc-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding-left: 0.52rem;
+  margin-left: 0.45rem;
+  border-left: 1.5px solid var(--border);
+}
+
+.val-toc-subbtn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.28rem 0.48rem;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.77rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.32;
+}
+
+.val-toc-subbtn:hover {
+  background: var(--rail-hover-bg, var(--surface-subtle));
+  color: var(--text);
+}
+
+.val-toc-subbtn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.val-toc-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  min-width: 1.7rem;
+}
+
+/* Overview Map Table */
+.val-map-card {
+  padding: 1rem 1.15rem;
+  border-left: 3px solid var(--primary);
+}
+
+.val-map-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.val-map-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.val-map-table th {
+  text-align: left;
+  padding: 0.56rem 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.val-map-table td {
+  padding: 0.56rem 0.78rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.val-map-table tr:last-child td {
+  border-bottom: none;
+}
+
+.val-map-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.val-map-row:hover {
+  background: var(--surface-subtle);
+}
+
+.val-map-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  margin-left: 0.35rem;
+  vertical-align: middle;
+}
+
+.val-map-badge.is-law {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--secondary-border);
+}
+
+.val-map-badge.is-ex {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber, #d97706);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.val-mobile-nav-wrap {
+  display: none;
+}
+
+@media (max-width: 920px) {
+  .val-mobile-nav-wrap {
+    display: block;
+    position: sticky;
+    top: 60px;
+    z-index: 90;
+    background: var(--bg);
+    padding-bottom: 0.35rem;
+  }
+
+  .val-mobile-nav-panel {
+    margin-top: 0.45rem;
+    padding: 0.85rem;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    max-height: 62dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    box-shadow: var(--shadow-md);
   }
 }

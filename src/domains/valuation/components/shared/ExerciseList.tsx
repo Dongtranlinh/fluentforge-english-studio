@@ -19,6 +19,7 @@ import { KbExercise, KbValuationApproach } from '../../../../engines/knowledge/t
 import { useValuation } from '../../ValuationContext';
 
 interface ExerciseListProps {
+  sectionId?: string;
   topicSlug: string;
   exercises: KbExercise[];
   presetApproach?: KbValuationApproach;
@@ -26,6 +27,7 @@ interface ExerciseListProps {
 }
 
 export const ExerciseList: React.FC<ExerciseListProps> = ({
+  sectionId = 'sec-exercises',
   topicSlug,
   exercises,
   presetApproach = 'general',
@@ -48,7 +50,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
   const [noteDraft, setNoteDraft] = useState('');
 
   return (
-    <div className="stack-md">
+    <section id={sectionId} className="stack-md val-nav-anchor">
       {!hideAddButton && (
         <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
           <strong className="small-text muted-text">
@@ -87,7 +89,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
             ex.type === 'mcq' ? isChecked : Boolean(revealedSolutions[ex.id]);
 
           return (
-            <div key={ex.id} className="card stack-md" style={{ padding: '1.15rem 1.25rem' }}>
+            <div key={ex.id} id={`ex-card-${ex.id}`} className="card stack-md val-nav-anchor" style={{ padding: '1.15rem 1.25rem' }}>
               {/* Header row */}
               <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div className="toolbar-group" style={{ flexWrap: 'wrap', gap: '0.35rem' }}>
@@ -384,6 +386,6 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
           );
         })
       )}
-    </div>
+    </section>
   );
 };

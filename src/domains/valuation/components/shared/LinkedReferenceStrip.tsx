@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookMarked, ChevronDown, ChevronUp, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MarkdownLatexView } from '../../../../engines/knowledge/components/MarkdownLatexView';
 import { KbReference, KbRefType } from '../../../../engines/knowledge/types';
@@ -16,6 +16,7 @@ const REF_TYPE_BADGES: Record<KbRefType, string> = {
 };
 
 interface LinkedReferenceStripProps {
+  sectionId?: string;
   title: string;
   subtitle?: string;
   references: KbReference[];
@@ -23,9 +24,11 @@ interface LinkedReferenceStripProps {
   presetRefType: KbRefType;
   presetTags?: string[];
   addButtonLabel?: string;
+  expandedOverrideId?: string | null;
 }
 
 export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
+  sectionId = 'sec-references',
   title,
   subtitle,
   references,
@@ -33,16 +36,23 @@ export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
   presetRefType,
   presetTags = [],
   addButtonLabel = '+ Add Thẻ chuẩn (ref_id)',
+  expandedOverrideId,
 }) => {
   const { openQuickRef, openFullLegalDoc, openCrudEditor, deleteReference } = useValuation();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (expandedOverrideId) {
+      setExpandedIds((prev) => ({ ...prev, [expandedOverrideId]: true }));
+    }
+  }, [expandedOverrideId]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   return (
-    <div className="stack-sm">
+    <section id={sectionId} className="stack-sm val-nav-anchor">
       <div className="toolbar-row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
         <div>
           <strong className="small-text muted-text">
@@ -77,7 +87,8 @@ export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
             return (
               <div
                 key={ref.id}
-                className="card stack-sm"
+                id={`ref-card-${ref.id}`}
+                className="card stack-sm val-nav-anchor"
                 style={{
                   padding: '0.95rem 1.1rem',
                   borderLeft: '3px solid var(--primary)',
@@ -181,6 +192,6 @@ export const LinkedReferenceStrip: React.FC<LinkedReferenceStripProps> = ({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 };
